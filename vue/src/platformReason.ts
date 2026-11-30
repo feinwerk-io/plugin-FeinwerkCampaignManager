@@ -47,6 +47,7 @@ export function splitPlatformError(message: string): { reason: string; text: str
 
 /** errors a second try can mend (the platform was busy or did not answer) */
 export function isPassing(reason: string): boolean {
-  return ['', 'unreachable', 'rate_limited', 'server_error', 'unavailable', 'bad_answer']
+  return ['', 'unreachable', 'rate_limited', 'server_error', 'unavailable', 'bad_answer',
+    'no_answer']
     .includes(reason);
 }

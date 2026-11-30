@@ -95,7 +95,7 @@
           class="fwcmp-editing__lock"
           role="status"
         >
-          {{ wentLive ? tr('LinkWentLive') : tr('LinkIsLive') }}
+          {{ lockText }}
           <button
             v-if="canWrite"
             type="button"
@@ -105,7 +105,7 @@
         </div>
       </div>
       <div v-else-if="fromLive" class="fwcmp-hint fwcmp-editing__from">
-        {{ tr('NewFromLive', fromLive) }}
+        {{ tr(fromWorkspace ? 'NewFromLivePlatform' : 'NewFromLive', fromLive) }}
       </div>
 
       <!-- a live link: its saved values as a card, only the note and the days of use change -->
@@ -148,7 +148,13 @@
         />
       </section>
 
-      <template v-else>
+      <!-- while the workspace makes the link its values stay as they are -->
+      <div
+        v-else
+        class="fwcmp-steps"
+        :class="{ 'is-waiting': creating }"
+        :inert="creating"
+      >
 
       <section class="fwcmp-step">
         <h3 class="fwcmp-step__title">
@@ -226,6 +232,21 @@
                 class="fwcmp-msg__fix"
                 @click="form[field] = m.known"
               >{{ tr('UseValue', m.known) }}</button></li>
+              <li v-if="notInList(field)" class="fwcmp-msg fwcmp-msg--warning">
+                {{ tr('PlatformLinkNotInList', label(field), form[field].trim()) }}
+                <span class="fwcmp-chips">
+                  <button
+                    v-for="value in listValues(field)"
+                    :key="value"
+                    type="button"
+                    class="fwcmp-chip"
+                    @click="form[field] = value"
+                  >{{ value }}</button>
+                  <span v-if="listRest(field)" class="fwcmp-chips__label">
+                    {{ tr('PlatformLinkListRest', `${listRest(field)}`) }}
+                  </span>
+                </span>
+              </li>
             </ul>
           </div>
         </div>
@@ -243,11 +264,22 @@
           class="fwcmp-input"
           type="text"
           autocomplete="off"
-          :placeholder="tr('CampaignPlaceholder')"
+          :placeholder="tr(fromWorkspace ? 'PlatformLinkCampaignSearch' : 'CampaignPlaceholder')"
           :aria-invalid="hasError('campaign') ? 'true' : 'false'"
-          aria-describedby="fwcmp-campaign-msg"
+          :aria-describedby="fromWorkspace ? 'fwcmp-campaign-hint' : 'fwcmp-campaign-msg'"
+          :readonly="fromWorkspace && platformLink.creatingCampaign"
+          @input="fromWorkspace && platformLink.searchSoon()"
+          @change="fromWorkspace && platformLink.commit()"
+          @keydown.enter="fromWorkspace && platformLink.commit()"
         />
-        <div v-if="chips('campaign').length" class="fwcmp-chips">
+        <!-- connected: the workspace's campaigns instead of the values used here -->
+        <PlatformCampaignPicker
+          v-if="fromWorkspace"
+          :store="platformLink"
+          input-id="fwcmp-campaign"
+          hint-id="fwcmp-campaign-hint"
+        />
+        <div v-else-if="chips('campaign').length" class="fwcmp-chips">
           <span class="fwcmp-chips__label">{{ tr('AlreadyUsed') }}</span>
           <button
             v-for="value in chips('campaign')"
@@ -262,7 +294,7 @@
             class="fwcmp-sr-only"
           > ({{ tr('SuggestionCounted') }})</span></button>
         </div>
-        <ul id="fwcmp-campaign-msg" class="fwcmp-msgs">
+        <ul v-if="!fromWorkspace" id="fwcmp-campaign-msg" class="fwcmp-msgs">
           <li
             v-for="m in messagesFor('campaign')"
             :key="m.code"
@@ -276,88 +308,13 @@
         </ul>
       </section>
 
-      <details class="fwcmp-more" :open="moreOpen" @toggle="onToggleMore">
-        <summary>{{ tr('MoreFields') }}</summary>
-        <div class="fwcmp-row">
-          <div v-for="field in moreFields" :key="field" class="fwcmp-col">
-            <label class="fwcmp-label" :for="`fwcmp-${field}`">{{ label(field) }}</label>
-            <input
-              :id="`fwcmp-${field}`"
-              v-model="form[field]"
-              class="fwcmp-input"
-              type="text"
-              autocomplete="off"
-              :aria-invalid="hasError(field) ? 'true' : 'false'"
-              :aria-describedby="`fwcmp-${field}-msg`"
-            />
-            <ul :id="`fwcmp-${field}-msg`" class="fwcmp-msgs">
-              <li
-                v-for="m in messagesFor(field)"
-                :key="m.code"
-                :class="`fwcmp-msg fwcmp-msg--${m.kind}`"
-              >{{ m.message }}</li>
-            </ul>
-          </div>
-          <div class="fwcmp-col">
-            <label class="fwcmp-label" for="fwcmp-set">{{ tr('ParameterSet') }}</label>
-            <select
-              id="fwcmp-set"
-              v-model="form.parameterSet"
-              class="fwcmp-input fwcmp-select browser-default"
-            >
-              <option v-for="set in parameterSets.sets" :key="set.key" :value="set.key">
-                {{ setLabel(set.key) }}
-              </option>
-            </select>
-          </div>
-        </div>
-        <div class="fwcmp-row">
-          <div class="fwcmp-col">
-            <label class="fwcmp-label" for="fwcmp-start">{{ tr('StartDate') }}</label>
-            <input id="fwcmp-start" v-model="form.startDate" class="fwcmp-input" type="date" />
-          </div>
-          <div class="fwcmp-col">
-            <label class="fwcmp-label" for="fwcmp-end">{{ tr('EndDate') }}</label>
-            <input
-              id="fwcmp-end"
-              v-model="form.endDate"
-              class="fwcmp-input"
-              type="date"
-              :aria-invalid="datesWrong ? 'true' : 'false'"
-              aria-describedby="fwcmp-end-msg"
-            />
-            <ul id="fwcmp-end-msg" class="fwcmp-msgs">
-              <li v-if="datesWrong" class="fwcmp-msg fwcmp-msg--error">
-                {{ tr('EndBeforeStart') }}
-              </li>
-            </ul>
-          </div>
-        </div>
-        <label class="fwcmp-label" for="fwcmp-note">{{ tr('Note') }}</label>
-        <textarea
-          id="fwcmp-note"
-          v-model="form.note"
-          class="fwcmp-input fwcmp-note browser-default"
-          rows="2"
-          maxlength="1000"
-        />
-      </details>
-      </template>
-
-      <!-- the link type before "Your link", in both modes (R51 D2): connected the panel, not
-           connected the locked types -->
-      <!-- connected to Feinwerk Campaigns: the same values as a platform link -->
-      <PlatformLinkPanel
-        v-if="platform && platform.connected && canWrite && !editing"
-        :id-site="idSite"
-        :form="form"
-        :features="platform.features"
-        :app-url="platform.links.app || ''"
-        :channel-key="activeTemplate ? activeTemplate.key : ''"
-        @set-field="setField"
-        @ready="platformReady = $event"
-        @preview="platformPreview = $event"
-        @new-link="startNew"
+      <!-- step 4, the link type, in both modes (R51 D2, R51 W10): connected the workspace's types,
+           not connected the locked ones -->
+      <PlatformLinkType
+        v-if="platformLink"
+        :store="platformLink"
+        :app-url="(platform && platform.links.app) || ''"
+        input-id="fwcmp-campaign"
       />
       <!-- not connected: short link and QR code locked, with the neutral line (decision 1 of
            2026-11-23, in 5.1.0 by Peter's "ja" of 2026-11-26); no benefit copy, not promotion -->
@@ -365,8 +322,10 @@
         v-else-if="platform && platform.mode === 'standalone' && canWrite && !editing"
         class="fwcmp-step fwcmp-platformlink fwcmp-platformlink--locked"
       >
+        <h3 class="fwcmp-step__title">
+          <span class="fwcmp-step__no" aria-hidden="true">4</span>{{ tr('PlatformLinkType') }}
+        </h3>
         <div class="fwcmp-platformlink__types">
-          <span class="fwcmp-label" aria-hidden="true">{{ tr('PlatformLinkType') }}</span>
           <SegmentedSwitch
             model-value="link"
             :options="lockedTypes"
@@ -431,8 +390,95 @@
           :href="platform.connectUrl"
         >{{ tr(canReconnect(platform.reason) ? 'PlatformReconnect' : 'PlatformDetails') }}</a>
       </div>
+
+      <details class="fwcmp-more" :open="moreOpen" @toggle="onToggleMore">
+        <summary>{{ tr('MoreFields') }}</summary>
+        <div class="fwcmp-row">
+          <div v-for="field in moreFields" :key="field" class="fwcmp-col">
+            <label class="fwcmp-label" :for="`fwcmp-${field}`">{{ label(field) }}</label>
+            <input
+              :id="`fwcmp-${field}`"
+              v-model="form[field]"
+              class="fwcmp-input"
+              type="text"
+              autocomplete="off"
+              :aria-invalid="hasError(field) ? 'true' : 'false'"
+              :aria-describedby="`fwcmp-${field}-msg`"
+            />
+            <ul :id="`fwcmp-${field}-msg`" class="fwcmp-msgs">
+              <li
+                v-for="m in messagesFor(field)"
+                :key="m.code"
+                :class="`fwcmp-msg fwcmp-msg--${m.kind}`"
+              >{{ m.message }}</li>
+            </ul>
+          </div>
+          <!-- connected, the workspace's convention names the parameters -->
+          <div v-if="!fromWorkspace" class="fwcmp-col">
+            <label class="fwcmp-label" for="fwcmp-set">{{ tr('ParameterSet') }}</label>
+            <select
+              id="fwcmp-set"
+              v-model="form.parameterSet"
+              class="fwcmp-input fwcmp-select browser-default"
+            >
+              <option v-for="set in parameterSets.sets" :key="set.key" :value="set.key">
+                {{ setLabel(set.key) }}
+              </option>
+            </select>
+          </div>
+        </div>
+        <div class="fwcmp-row">
+          <div class="fwcmp-col">
+            <label class="fwcmp-label" for="fwcmp-start">{{ tr('StartDate') }}</label>
+            <input
+              id="fwcmp-start"
+              v-model="form.startDate"
+              class="fwcmp-input"
+              type="date"
+              :readonly="createdHere"
+            />
+          </div>
+          <div class="fwcmp-col">
+            <label class="fwcmp-label" for="fwcmp-end">{{ tr('EndDate') }}</label>
+            <input
+              id="fwcmp-end"
+              v-model="form.endDate"
+              class="fwcmp-input"
+              type="date"
+              :readonly="createdHere"
+              :aria-invalid="datesWrong ? 'true' : 'false'"
+              aria-describedby="fwcmp-end-msg"
+            />
+            <ul id="fwcmp-end-msg" class="fwcmp-msgs">
+              <li v-if="datesWrong" class="fwcmp-msg fwcmp-msg--error">
+                {{ tr('EndBeforeStart') }}
+              </li>
+            </ul>
+          </div>
+        </div>
+        <label class="fwcmp-label" for="fwcmp-note">{{ tr('Note') }}</label>
+        <textarea
+          id="fwcmp-note"
+          v-model="form.note"
+          class="fwcmp-input fwcmp-note browser-default"
+          rows="2"
+          maxlength="1000"
+          :readonly="createdHere"
+        />
+        <div v-if="createdHere" class="fwcmp-hint">{{ tr('PlatformLinkNoteLater') }}</div>
+      </details>
+      </div>
+
       <section class="fwcmp-result">
         <h3 class="fwcmp-step__title">{{ tr('YourLink') }}</h3>
+        <!-- connected: the link the workspace makes, never a local one nobody saves -->
+        <PlatformLinkResult
+          v-if="fromWorkspace"
+          :store="platformLink"
+          @new-link="startNew"
+          @open-list="openList"
+        />
+        <template v-else>
         <p class="fwcmp-sr-only" role="status">{{ statusText }}</p>
         <Alert v-if="previewError" severity="warning">
           {{ tr('PreviewFailed') }}
@@ -442,7 +488,7 @@
         </Alert>
         <pre v-if="shownUrl" class="fwcmp-url">{{ shownUrl }}</pre>
         <div v-else class="fwcmp-placeholder">
-          {{ platformReady && !editing ? tr('PlatformLinkAppearsHere') : tr('LinkAppearsHere') }}
+          {{ tr('LinkAppearsHere') }}
         </div>
         <ul v-if="otherWarnings.length" class="fwcmp-msgs">
           <li
@@ -460,17 +506,14 @@
         </div>
         <div class="fwcmp-actions">
           <!-- one filled button per screen: Save for writers, Copy for view-only users -->
-          <!-- connected: the preview carries the platform's placeholder link ID, so only the
-               created link is copied (in the panel above) -->
           <button
-            v-if="!(platformReady && !editing)"
             type="button"
             :class="canWrite ? 'btn btn-outline' : 'btn'"
             :disabled="!shownUrl"
             @click="copyLink"
           >{{ copyLabel }}</button>
           <SaveButton
-            v-if="canWrite && !(platformReady && !editing)"
+            v-if="canWrite"
             :value="editing ? tr('SaveChanges') : tr('SaveLink')"
             :disabled="!canSave"
             :saving="saving"
@@ -511,6 +554,7 @@
           <a href="" @click.prevent="openList">{{ tr('ToTheLinks') }}</a>
         </Alert>
         <Alert v-if="saveError" severity="danger">{{ saveError }}</Alert>
+        </template>
       </section>
       <FeedbackBar
         v-if="feedback"
@@ -552,6 +596,7 @@ import {
   LinkForm,
   markLinkLive,
   ParameterSets,
+  PlatformField,
   preview,
   Preview,
   Template,
@@ -559,7 +604,10 @@ import {
   updateLinkDetails,
 } from './api';
 import copyText from './clipboard';
-import PlatformLinkPanel from './PlatformLinkPanel.vue';
+import { createPlatformLink, PlatformLink, within } from './platformLink';
+import PlatformCampaignPicker from './PlatformCampaignPicker.vue';
+import PlatformLinkResult from './PlatformLinkResult.vue';
+import PlatformLinkType from './PlatformLinkType.vue';
 import SegmentedSwitch, { SegmentedOption } from './SegmentedSwitch.vue';
 import SidePanel from './SidePanel.vue';
 import PlatformBenefits from './PlatformBenefits.vue';
@@ -568,6 +616,9 @@ import FeedbackBar, { FeedbackSettings } from './FeedbackBar.vue';
 import PromoLine, { PromoVariables } from './PromoLine.vue';
 import plainText from './plainText';
 import shortDay from './shortDay';
+
+/** values of a workspace list offered under a value that is not in it */
+const LIST_SHOWN = 30;
 
 const PREFIX = 'FeinwerkCampaignManager_';
 const CATEGORY = 'FeinwerkCampaignManager_Campaigns';
@@ -633,12 +684,10 @@ interface State {
   missingLink: boolean;
   /** the connection to Feinwerk Campaigns (getConnectionStatus), null until read or on failure */
   platform: ConnectionStatus | null;
-  /** the connected panel can create links for this website: it replaces the local Save */
-  platformReady: boolean;
+  /** the connected part: while this Matomo is connected, for writers, not while editing */
+  platformLink: PlatformLink | null;
   /** the side panel with what the connection adds (block G2) */
   benefitsOpen: boolean;
-  /** the platform's preview of the link the panel would create */
-  platformPreview: string;
   ready: boolean;
   parameterSets: ParameterSets;
   templates: Template[];
@@ -690,10 +739,12 @@ export default defineComponent({
     promo: { type: Object as PropType<PromoVariables | null>, default: null },
   },
   components: {
-    PlatformLinkPanel,
     ActivityIndicator,
     Alert,
     FeedbackBar,
+    PlatformCampaignPicker,
+    PlatformLinkResult,
+    PlatformLinkType,
     PromoLine,
     SaveButton,
     SegmentedSwitch,
@@ -706,8 +757,7 @@ export default defineComponent({
       loadError: '',
       missingLink: false,
       platform: null,
-      platformReady: false,
-      platformPreview: '',
+      platformLink: null,
       benefitsOpen: false,
       ready: false,
       parameterSets: {
@@ -765,8 +815,29 @@ export default defineComponent({
     if (this.abort) {
       this.abort.abort();
     }
+    if (this.platformLink) {
+      this.platformLink.dispose();
+    }
   },
   watch: {
+    /** a fresh store each time, so nothing of an earlier link stays (as the panel's v-if did) */
+    platformActive(active: boolean) {
+      if (this.platformLink) {
+        this.platformLink.dispose();
+      }
+      this.platformLink = active ? createPlatformLink({
+        idSite: this.idSite,
+        form: () => this.form,
+        features: () => (this.platform ? this.platform.features
+          : { shortLinks: false, qrCodes: false }),
+        channelKey: () => (this.activeTemplate ? this.activeTemplate.key : ''),
+        setField: this.setField,
+        blocked: () => this.blockedText,
+        foreignTarget: () => !!this.result && this.result.warnings.some(
+          (m) => m.field === 'targetUrl' && m.code === 'host_not_in_site',
+        ),
+      }) : null;
+    },
     form: {
       deep: true,
       handler() {
@@ -779,6 +850,29 @@ export default defineComponent({
     },
   },
   computed: {
+    /** this Matomo is connected and a new link can be made there */
+    platformActive(): boolean {
+      return this.ready && !!this.platform && this.platform.connected && this.canWrite
+        && !this.editing;
+    },
+    /** the workspace has this website: campaign, link type and link come from there */
+    fromWorkspace(): boolean {
+      return !!this.platformLink && this.platformLink.ready;
+    },
+    creating(): boolean {
+      return !!this.platformLink && this.platformLink.creating;
+    },
+    /** the link exists: its note and days change in the saved link, no longer here */
+    createdHere(): boolean {
+      return !!this.platformLink && !!this.platformLink.created;
+    },
+    /** why the fields do not allow a link in the workspace yet ('' when they do) */
+    blockedText(): string {
+      if (this.datesWrong) {
+        return this.tr('EndBeforeStart');
+      }
+      return this.hasError('targetUrl') ? this.tr('PlatformLinkMissingFix') : '';
+    },
     /** not connected: the link types shown locked (decision 1) */
     lockedTypes(): SegmentedOption[] {
       return ['link', 'short', 'qr'].map((t) => ({
@@ -798,6 +892,10 @@ export default defineComponent({
     },
     moreFields(): FieldKey[] {
       const fields: FieldKey[] = ['keyword', 'content'];
+      if (this.fromWorkspace) {
+        // the link ID is the platform's, a group it does not know
+        return this.parameterSets.mcrActive ? [...fields, 'placement'] : fields;
+      }
       if (this.parameterSets.mcrActive) {
         fields.push('campaignId', 'group', 'placement');
       }
@@ -828,6 +926,14 @@ export default defineComponent({
       return this.form.startDate !== '' && this.form.endDate !== ''
         && this.form.endDate < this.form.startDate;
     },
+    /** why the values are locked; behind a short link the target can change in the app */
+    lockText(): string {
+      if (this.wentLive) {
+        return this.tr('LinkWentLive');
+      }
+      const short = this.editingPlatform && this.editingPlatform.shortUrl;
+      return this.tr(short ? 'LinkIsLivePlatform' : 'LinkIsLive');
+    },
     /** a live or ended link: target and values stay, note and dates change (decision 6) */
     locked(): boolean {
       return this.editing > 0 && this.editingStatus !== '' && this.editingStatus !== 'draft';
@@ -836,10 +942,6 @@ export default defineComponent({
     shownUrl(): string {
       if (this.locked) {
         return this.editingUrl;
-      }
-      // connected: the link the workspace would create, never a local one nobody saves
-      if (this.platformReady && !this.editing) {
-        return this.platformPreview;
       }
       return this.result && this.result.url ? this.result.url : '';
     },
@@ -929,12 +1031,29 @@ export default defineComponent({
     templateHint(t: Template): string {
       return [t.source, t.medium].filter((v) => v !== '').join(' / ');
     },
-    /** a value from the connected panel (a campaign's parameter, a value of a workspace list) */
-    setField(change: { field: string; value: string }) {
-      const allowed = ['campaign', 'source', 'medium', 'content', 'keyword'];
-      if (allowed.includes(change.field)) {
-        (this.form as unknown as Record<string, string>)[change.field] = change.value;
+    /** a value from the workspace: the chosen campaign's */
+    setField(field: string, value: string) {
+      if (field === 'campaign') {
+        this.form.campaign = value;
       }
+    },
+    /** the workspace's list for this field when its value is not in it */
+    notInList(field: string): PlatformField | null {
+      return this.fromWorkspace && this.platformLink ? this.platformLink.notInList(field) : null;
+    },
+    /** the list's values, what contains the typed text first */
+    listValues(field: FieldKey): string[] {
+      const list = this.notInList(field);
+      const typed = this.form[field].trim().toLowerCase();
+      const values = (list ? list.values : []).map((v) => v.value);
+      const near = values.filter((v) => v.toLowerCase().includes(typed)
+        || typed.includes(v.toLowerCase()));
+      return near.concat(values.filter((v) => !near.includes(v))).slice(0, LIST_SHOWN);
+    },
+    /** how many values of the list are not shown */
+    listRest(field: FieldKey): number {
+      const list = this.notInList(field);
+      return list ? Math.max(0, list.values.length - LIST_SHOWN) : 0;
     },
     load() {
       this.loading = true;
@@ -1020,6 +1139,16 @@ export default defineComponent({
       this.form = emptyForm(this.parameterSets.defaultSet);
       this.savedForm = '';
       this.result = null;
+      if (this.platformLink) {
+        this.platformLink.restart();
+      }
+      // the button that started it is gone
+      this.$nextTick(() => {
+        const target = document.getElementById('fwcmp-targetUrl');
+        if (target) {
+          target.focus();
+        }
+      });
     },
     applyTemplate(t: Template) {
       this.form.medium = t.medium;
@@ -1048,10 +1177,14 @@ export default defineComponent({
       return m.code === 'not_read' && m.details.needs === 'MarketingCampaignsReporting';
     },
     hasError(field: string): boolean {
+      // connected, the campaign field is the workspace's: the local checks say nothing there
+      if (field === 'campaign' && this.fromWorkspace) {
+        return false;
+      }
       return !!this.result && this.result.errors.some((m) => m.field === field);
     },
     messagesFor(field: string): FieldMessage[] {
-      if (!this.result) {
+      if (!this.result || (field === 'campaign' && this.fromWorkspace)) {
         return [];
       }
       // before a value is typed, "required" would only scold
@@ -1064,12 +1197,7 @@ export default defineComponent({
           });
         }
       });
-      // connected, the campaign value comes from the workspace: no "did you mean" to drop it
-      const fromWorkspace = field === 'campaign' && this.platformReady && !this.editing;
       this.result.warnings.forEach((m) => {
-        if (fromWorkspace && typeof m.details.known === 'string' && m.details.known !== '') {
-          return;
-        }
         if (m.field === field && !this.isMcrNotice(m)) {
           out.push({
             code: m.code,
@@ -1104,7 +1232,7 @@ export default defineComponent({
       }
       const abort = new AbortController();
       this.abort = abort;
-      preview(this.idSite, this.form, abort, this.editing).then((result) => {
+      within(preview(this.idSite, this.form, abort, this.editing)).then((result) => {
         if (this.abort === abort) {
           this.result = result;
           this.previewError = false;

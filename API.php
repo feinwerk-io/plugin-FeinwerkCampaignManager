@@ -193,7 +193,8 @@ class API extends \Piwik\Plugin\API
      *
      * @param int $idSite website id (required)
      * @param string $query part of the campaign name or parameter, case-insensitive (optional, all when empty)
-     * @param int $limit at most this many, 1 to 100 (default 20)
+     * @param int $limit at most this many, 1 to 100 (default 20). Over HTTP Matomo also applies its own filter_limit (100
+     *                   unless the request or the instance says otherwise; -1 = all) and filter_offset to the list
      * @return list<array{id: string, name: string, parameter: string, status: string, startsOn: ?string,
      *               endsOn: ?string, appUrl: ?string}> id: the platform's campaign id (for addPlatformLink); parameter:
      *               the campaign value in the link; status: as the platform says (draft, preparing, ready, live, paused,
@@ -472,7 +473,8 @@ class API extends \Piwik\Plugin\API
     }
 
     /**
-     * Lists the channel templates of the builder: each prefills source and medium for a kind of channel.
+     * Lists the channel templates of the builder: each prefills source and medium for a kind of channel. A list of
+     * eight; Matomo's filter_limit (-1 = all) and filter_offset apply to it over HTTP.
      *
      * @param int $idSite website id (required)
      * @return list<array{key: string, label: string, source: string, medium: string, sources: string[]}> key: stable id
@@ -788,7 +790,9 @@ class API extends \Piwik\Plugin\API
      * Visits, conversions and revenue of saved links for a period, from Matomo's archived reports. Takes the same
      * filters and paging as getLinks and answers for exactly the links of that page. A link is counted by its link ID
      * while Marketing Campaigns Reporting is active (exact), otherwise by the row of its campaign and keyword, or of its
-     * campaign alone, in Matomo's campaign report; such a row also counts every other link with the same values.
+     * campaign alone, in Matomo's campaign report; such a row also counts every other link with the same values. Over
+     * HTTP Matomo cuts the list to 100 rows unless the request says otherwise: with a limit above 100 add
+     * filter_limit=-1 (all rows), or page with limit and offset.
      *
      * @param int $idSite website id (required)
      * @param string $period day, week, month, year or range (required), as in Matomo's reports
@@ -832,7 +836,8 @@ class API extends \Piwik\Plugin\API
      * @param int $idSite website id (required)
      * @param string $field campaign, source, medium, keyword, content, group or placement
      * @param string $query text the value must contain (case-insensitive); '' lists the most used values
-     * @param int $limit at most this many values, 1 to 100, default 20
+     * @param int $limit at most this many values, 1 to 100, default 20. Over HTTP Matomo also applies its own
+     *                   filter_limit (100 unless the request or the instance says otherwise; -1 = all) and filter_offset
      * @return list<array{value: string, links: int, source: string, visits: int}> links: how many active saved links
      *         use the value; source: links (a saved link uses it) or report (only counted by Matomo); visits: visits of
      *         the last 30 days for report values, 0 for the others
@@ -871,7 +876,9 @@ class API extends \Piwik\Plugin\API
     /**
      * Lists the website's campaigns with their phase, numbers for a period, goal progress and warnings: every campaign
      * with saved details, with active saved links, and the campaign values Matomo counted in the period (those without
-     * details or links at most 20, most visits first). Numbers come from Matomo's archived campaign report.
+     * details or links at most 20, most visits first). Numbers come from Matomo's archived campaign report. Over HTTP
+     * Matomo cuts the list to 100 rows unless the request says otherwise: add filter_limit=-1 for all campaigns, or
+     * page with filter_limit and filter_offset.
      *
      * @param int $idSite website id (required)
      * @param string $period day, week, month, year or range (required), as in Matomo's reports

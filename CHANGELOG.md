@@ -1,5 +1,35 @@
 # Changelog
 
+## 5.4.0
+
+- Link builder while connected to Feinwerk Campaigns: one campaign field. Step 3 searches the campaigns of the workspace
+  (by name or campaign value) and creates a new one there after a question; the separate panel with a second campaign
+  field is gone.
+- The link type is step 4 of the link builder, with and without a connection.
+- "Your link" holds everything about the link while connected: the preview (marked as one), Create in Feinwerk
+  Campaigns, and after creating the short link first, the full link, the QR code downloads and New link.
+- A source or medium that is not in the workspace's list is explained right under its field, with the allowed values.
+- Fields the workspace sets itself (link ID, group, parameter names) are no longer offered while connected.
+- "New link" empties the form and puts the cursor into the target address.
+- Typing a campaign's exact name and pressing Enter or leaving the field chooses it. A line under the field says what is
+  going on: searching, no match, more matches, chosen.
+- Create in Feinwerk Campaigns is off while the platform reports an error for the link (shown as an error, warnings
+  stay warnings), and for a target outside the workspace's website the reason is said in plain words. A preview that
+  could not be read can be tried again and does not block creating.
+- While a link or campaign is created the question stays with "Creating…" and the fields wait. When a value is changed
+  after creating, the created link stays in sight.
+- A connection that drops no longer leaves the builder waiting without a word: after 30 seconds it says so and offers
+  another try.
+- The question before creating a link says what is true of its target: with a short link it can be changed later in Feinwerk
+  Campaigns, without one it cannot.
+- Errors Feinwerk Campaigns reports for a value name the field as the builder does.
+- A website with more than 100 campaigns sees all of them in the overview and in All campaigns (Matomo cut the list at
+  100 rows). The API documentation of every list names `filter_limit` and `filter_offset`.
+- Buttons say what they do: "Create campaign" and "Create link" instead of two times "Yes, create".
+- The website setting "Save campaign values in lower case" names Feinwerk Campaign Manager at the start of its help text,
+  so it is clear in Administration › Websites › Manage which plugin it belongs to.
+- German texts use Matomo's own word for a super user ("Hauptadministrator").
+
 ## 5.3.0
 
 - What the connection to Feinwerk Campaigns adds is easier to see: the admin page compares Matomo alone with the

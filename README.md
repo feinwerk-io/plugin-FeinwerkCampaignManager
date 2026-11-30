@@ -13,7 +13,7 @@ Feinwerk Campaign Manager builds every link in Matomo itself and checks it while
   visit after its start.
 - **Campaign details:** give a campaign a display name, a period, a goal (visits, conversions or revenue, also of one
   Matomo goal) and notes for your team.
-- **A link in three steps:** where the link leads, where you share it (newsletter, social media, search ads, print and
+- **A link step by step:** where the link leads, where you share it (newsletter, social media, search ads, print and
   more) and which campaign it belongs to. Source and medium are filled in from the channel you pick.
 - **Checked while you type:** the link is built right away. You see when the target is not one of the website's
   addresses, when it already carries campaign parameters, when Matomo would not store a value, and when another saved
@@ -115,6 +115,8 @@ to its end or today, at most 92 days), whatever period is selected:
 2. **Where do you share it?** Pick a channel. It fills in source and medium; for social media, print and similar
    channels pick or type the source.
 3. **Which campaign does it belong to?** Type the campaign name or click one you already use.
+4. **Link type:** without a connection to Feinwerk Campaigns a link only; short links and QR codes come from the platform
+   (see *Connection to Feinwerk Campaigns* below).
 
 The link appears under **Your link** with a copy button. **Save link** keeps it in the website's list; saving the same
 link again finds the saved one instead of making a copy. **More fields, dates and note** holds keyword, content, the
@@ -153,9 +155,11 @@ in the period that no saved link and no campaign details explain, most visits fi
 
 A super user connects this Matomo to a workspace of the Feinwerk Campaigns platform under *Administration › Platform ›
 Feinwerk Campaigns*: sign in there (or create an account), choose the workspace, confirm. Connected, the link builder
-gets a second step **Create in Feinwerk Campaigns**: pick or create a campaign of the workspace, add a short link and a
-dynamic QR code, and the link is made in the workspace with its naming convention, live at once and also kept in the
-list of saved links here, with its short link and the QR code as SVG, PNG, PDF or EPS. The overview and *All campaigns*
+works with the workspace in its usual steps: in step 3 you search the campaigns of the workspace or create a new one
+there, in step 4 you choose the link type (link only, short link, short link and QR code), and **Create in Feinwerk
+Campaigns** under **Your link** makes the link in the workspace with its naming convention, live at once and also kept
+in the list of saved links here, with its short link and the QR code as SVG, PNG, PDF or EPS. Where the workspace does
+not have this website, the builder works as without a connection. The overview and *All campaigns*
 also show the workspace campaigns of the website, and **New campaign** creates the campaign in the workspace too (goal
 and note stay in Matomo). The admin page lists which Matomo website belongs to which workspace website. Each page
 shows **Open in Feinwerk Campaigns**. **Disconnect** on the same admin page ends the connection; saved links and campaign details stay.

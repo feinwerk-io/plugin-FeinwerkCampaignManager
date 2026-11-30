@@ -1397,25 +1397,10 @@ table.fwcmp-table th.fwcmp-table__actions {
   color: var(--fwcmp-accent);
 }
 
-// the connected link builder (PlatformLinkPanel)
-.fwcmp-platformlink {
-  margin-top: 24px;
-  padding-top: 16px;
-  border-top: 1px solid var(--fwcmp-border);
-}
-
-.fwcmp-platformlink__campaign label {
-  display: block;
-  margin: 8px 0 4px;
-}
-
+// the connected link builder: the workspace's campaigns under step 3 (PlatformCampaignPicker), the link type as step 4
+// (PlatformLinkType), the preview, the create action and the created link in "Your link" (PlatformLinkResult)
 .fwcmp-platformlink__matches {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
   margin: 8px 0;
-  padding: 0;
-  list-style: none;
 }
 
 .fwcmp-platformlink__matches .fwcmp-chip[aria-pressed="true"] {
@@ -1423,14 +1408,9 @@ table.fwcmp-table th.fwcmp-table__actions {
   font-weight: 600;
 }
 
-// the link type: the shared segmented switch with a visible label; labels may wrap inside a segment at phone width
+// the link type: the shared segmented switch; labels may wrap inside a segment at phone width
 .fwcmp-platformlink__types {
-  margin: 12px 0 8px;
-}
-
-.fwcmp-platformlink__types .fwcmp-label {
-  display: block;
-  margin: 0 0 4px;
+  margin: 0 0 8px;
 }
 
 .fwcmp-platformlink__types .fwcmp-segmented {
@@ -1449,8 +1429,92 @@ table.fwcmp-table th.fwcmp-table__actions {
   font-weight: normal;
 }
 
-.fwcmp-platformlink__result {
-  margin-top: 12px;
+// step 3's one line: it keeps its height, so nothing below jumps while it changes
+.fwcmp-platformlink__hint {
+  min-height: 20px;
+}
+
+// a new campaign as the last chip: the offer, not one of the workspace's campaigns
+.fwcmp-chip.fwcmp-chip--new {
+  border-style: dashed;
+  background: transparent;
+  color: var(--fwcmp-accent);
+}
+
+.fwcmp-platformlink__error {
+  margin: 8px 0;
+}
+
+.fwcmp-platformlink__campaign .fwcmp-retry,
+.fwcmp-platformlink__failed .fwcmp-retry {
+  margin-left: 4px;
+}
+
+// long names are never cut without a way to read them (UI review F9): they wrap, on a phone two lines per campaign
+.fwcmp-platformlink__matches .fwcmp-chip {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+@media (max-width: 600px) {
+  .fwcmp-platformlink__matches .fwcmp-chip {
+    padding: 4px 12px;
+  }
+
+  .fwcmp-platformlink__matches .fwcmp-chip__hint {
+    display: block;
+  }
+}
+
+// the quiet line or the spinner in step 4's place keeps the steps' distance
+.fwcmp-platformlink__off {
+  margin: 0 0 24px;
+}
+
+// while the workspace makes the link the steps are inert
+.fwcmp-steps.is-waiting {
+  opacity: 0.6;
+}
+
+.fwcmp-builder .btn.fwcmp-btn--busy {
+  opacity: 0.7;
+  cursor: default;
+}
+
+.fwcmp-platformlink__last {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin: 0 0 12px;
+
+  .fwcmp-linkbutton {
+    margin: 0;
+  }
+}
+
+.fwcmp-editing__from {
+  margin: 0 0 16px;
+}
+
+.fwcmp-editing__lock .fwcmp-linkbutton {
+  margin-left: 0;
+}
+
+// the preview before the last change, until the platform has answered
+.fwcmp-url--pending {
+  opacity: 0.5;
+}
+
+// step 2: the workspace's values under a value that is not in its list
+.fwcmp-msg .fwcmp-chips {
+  color: var(--fwcmp-text);
+}
+
+// the link was created: the focus moves here to be read, the box itself is no control
+.fwcmp-platformlink__done:focus {
+  outline: none;
 }
 
 .fwcmp-platformlink__short,
@@ -1830,7 +1894,7 @@ table.fwcmp-table th.fwcmp-table__actions {
 @media (max-width: 600px) {
   .fwcmp-overview .btn-flat,
   .fwcmp-platform .btn-flat,
-  .fwcmp-platformlink .btn-flat {
+  .fwcmp-builder .btn-flat {
     padding-left: 0;
     padding-right: 0;
   }

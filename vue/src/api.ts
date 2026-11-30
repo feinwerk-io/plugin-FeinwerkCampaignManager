@@ -125,6 +125,9 @@ export interface LinkForm extends Values {
 /** the pages show their own error, so no Matomo error notification on top */
 const QUIET = { createErrorNotification: false };
 
+/** Matomo cuts every plain list an HTTP API request answers to 100 rows unless it is told not to */
+const ALL_ROWS = { filter_limit: -1 };
+
 function linkParams(form: LinkForm): Record<string, string> {
   const params: Record<string, string> = {
     targetUrl: form.targetUrl,
@@ -141,12 +144,12 @@ export function fetchParameterSets(idSite: number): Promise<ParameterSets> {
 }
 
 export function fetchTemplates(idSite: number): Promise<Template[]> {
-  return AjaxHelper.fetch({ method: `${MODULE}.getTemplates`, idSite }, QUIET);
+  return AjaxHelper.fetch({ method: `${MODULE}.getTemplates`, idSite, ...ALL_ROWS }, QUIET);
 }
 
 export function fetchSuggestions(idSite: number, field: FieldKey): Promise<Suggestion[]> {
   return AjaxHelper.fetch<Suggestion[]>({
-    method: `${MODULE}.getSuggestions`, idSite, field, limit: 100,
+    method: `${MODULE}.getSuggestions`, idSite, field, limit: 100, ...ALL_ROWS,
   }, QUIET).then((rows) => (rows || []).map((s) => ({ ...s, value: `${s.value}` })));
 }
 
@@ -254,7 +257,16 @@ export function fetchLinkResults(
   offset: number,
 ): Promise<LinkResult[]> {
   return AjaxHelper.fetch({
-    method: `${MODULE}.getLinkResults`, idSite, period, date, segment, status, search, limit, offset,
+    ...ALL_ROWS,
+    method: `${MODULE}.getLinkResults`,
+    idSite,
+    period,
+    date,
+    segment,
+    status,
+    search,
+    limit,
+    offset,
   }, QUIET);
 }
 
@@ -339,7 +351,7 @@ export function fetchCampaigns(
   status: string,
 ): Promise<CampaignRow[]> {
   return AjaxHelper.fetch({
-    method: `${MODULE}.getCampaigns`, idSite, period, date, segment, status,
+    method: `${MODULE}.getCampaigns`, idSite, period, date, segment, status, ...ALL_ROWS,
   }, QUIET);
 }
 
@@ -350,7 +362,7 @@ export function fetchChecklist(
 }
 
 export function fetchGoals(idSite: number): Promise<MatomoGoal[]> {
-  return AjaxHelper.fetch({ method: 'Goals.getGoals', idSite }, QUIET)
+  return AjaxHelper.fetch({ method: 'Goals.getGoals', idSite, ...ALL_ROWS }, QUIET)
     .then((goals: MatomoGoal[] | Record<string, MatomoGoal>) => Object.values(goals || {}));
 }
 
@@ -540,13 +552,26 @@ export interface PlatformCampaign {
 export function fetchPlatformConvention(idSite: number): Promise<PlatformConvention> {
   return AjaxHelper.fetch<PlatformConvention>({
     method: `${MODULE}.getPlatformConvention`, idSite,
-  }, QUIET);
+  }, QUIET).then((answer) => {
+    // a value of digits only may come as a number: the builder compares and shows text
+    answer.convention.fields.forEach((f) => {
+      f.values = (f.values || []).map((v) => ({ ...v, value: `${v.value ?? ''}` }))
+        .filter((v) => v.value !== '');
+    });
+    return answer;
+  });
 }
 
-export function fetchPlatformCampaigns(idSite: number, query: string): Promise<PlatformCampaign[]> {
+export function fetchPlatformCampaigns(
+  idSite: number,
+  query: string,
+  limit: number,
+): Promise<PlatformCampaign[]> {
   return AjaxHelper.fetch<PlatformCampaign[]>({
-    method: `${MODULE}.getPlatformCampaigns`, idSite, query, limit: 8,
-  }, QUIET);
+    method: `${MODULE}.getPlatformCampaigns`, idSite, query, limit, ...ALL_ROWS,
+  }, QUIET).then((rows) => rows.map((c) => ({
+    ...c, name: `${c.name ?? ''}`, parameter: `${c.parameter ?? ''}`,
+  })));
 }
 
 export function addPlatformCampaign(
