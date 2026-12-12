@@ -12,7 +12,7 @@ namespace Piwik\Plugins\FeinwerkCampaignManager\tests\Unit\Platform;
 use PHPUnit\Framework\TestCase;
 use Piwik\Plugins\FeinwerkCampaignManager\Platform\PlatformService;
 
-/** Which workspace website a Matomo site maps to (CampaignsApp's rule, row shapes of its /websites code, 2026-11-26) */
+/** Which workspace website a Matomo site maps to (the platform's rule, rows as GET /websites answers them) */
 class WebsiteMappingTest extends TestCase
 {
     private static function w(string $id, string $domain, ?int $siteId, bool $thisMatomo): array

@@ -13,8 +13,8 @@ use Piwik\Common;
 use Piwik\Plugins\FeinwerkCampaignManager\Promo\PromoLine;
 
 /**
- * The Feinwerk notice the plugin's pages get from PHP (promotion kit, docs/promotions.md, as in Data Exploration's
- * WidgetProps): the tip line after the feedback row at the end of the page (Vue PromoLine).
+ * The Feinwerk notice the plugin's pages get from PHP (the shared promotion kit):
+ * the tip line after the feedback row at the end of the page (Vue PromoLine).
  */
 final class WidgetProps
 {

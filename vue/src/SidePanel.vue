@@ -3,7 +3,7 @@
   @link    https://matomo.org
   @license https://www.gnu.org/licenses/gpl-3.0.html GPL v3 or later
 
-  A side panel that slides in from the right (UI item 2, 2026-11-21): a modal dialog with a title,
+  A side panel that slides in from the right: a modal dialog with a title,
   a close button, a scrolling body and a footer that stays at the bottom; about two thirds of the
   page wide, the full width on a phone. size="narrow" (for short forms) makes it at most 560 px
   wide, the full width on a phone as well; nothing else changes. Focus stays inside (Tab and

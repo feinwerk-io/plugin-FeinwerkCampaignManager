@@ -27,8 +27,8 @@ class Menu extends \Piwik\Plugin\Menu
     }
 
     /**
-     * Administration > Platform > Feinwerk Campaigns: the connection, for super users (Peter's decision 1 of 2026-11-23:
-     * product, not promotion; platform = 0 hides it).
+     * Administration > Platform > Feinwerk Campaigns: the connection, for super users (product, not
+     * promotion; platform = 0 hides it).
      */
     private function addPlatform(MenuAdmin $menu): void
     {

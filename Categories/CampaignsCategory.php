@@ -12,7 +12,7 @@ namespace Piwik\Plugins\FeinwerkCampaignManager\Categories;
 use Piwik\Category\Category;
 
 /**
- * The plugin's own reporting category "Campaigns" (design 5a), after Goals. Matomo's Acquisition > Campaigns stays as
+ * The plugin's own reporting category "Campaigns", after Goals. Matomo's Acquisition > Campaigns stays as
  * it is.
  */
 class CampaignsCategory extends Category

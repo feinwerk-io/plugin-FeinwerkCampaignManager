@@ -1,5 +1,24 @@
 # Changelog
 
+## 5.5.0
+
+- Link builder: administrators of a website can adapt its channel templates under "Edit templates": rename them, change
+  source, medium and suggested sources, hide them, add their own (for example "paid" instead of "paid_social"), or go
+  back to the shipped ones. Also through the API (addTemplate, updateTemplate, deleteTemplate, resetTemplates).
+- Link builder connected to Feinwerk Campaigns: the channels come from the workspace (its channel cards and ad
+  platforms), so the links follow its naming convention. A link with placeholders that an ad platform fills in is a full
+  link only; one click removes them, then a short link and a QR code are possible.
+- What the connection to Feinwerk Campaigns adds now says that short links can also run under your own domain (from the
+  Business plan), instead of naming a fixed short domain.
+- Buttons such as Cancel, Close, Try again, New link, Previous and Next have a border now, so they are recognisable as
+  buttons.
+- The main buttons are easier to read: a stronger shade of Matomo's colour in light mode, dark text in dark mode. The
+  choice of the link type outlines the chosen option instead of filling it.
+- The page that installs the Feinwerk Connector shows the right next step when the connector was downloaded but could not
+  be activated.
+- French: the space before a colon, semicolon, question or exclamation mark no longer breaks, so a line never starts
+  with the mark; labels such as "Mot-clé : ..." in the link list and on campaign pages follow French spacing.
+
 ## 5.4.0
 
 - Link builder while connected to Feinwerk Campaigns: one campaign field. Step 3 searches the campaigns of the workspace

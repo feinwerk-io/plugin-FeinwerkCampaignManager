@@ -4,11 +4,10 @@
   @link    https://matomo.org
   @license https://www.gnu.org/licenses/gpl-3.0.html GPL v3 or later
 
-  What the connection to Feinwerk Campaigns adds (Peter, 2026-11-26, relayed by
-  CampaignManagement: "vorteile der verbindung müssen sehr viel besser herausgestellt werden"):
-  this Matomo against the platform, the trial and the steps. Promotion (decision 1 of 2026-11-23):
-  shown only where getConnectionStatus says promote. Every claim is one CampaignsWeb confirmed
-  (docs/benefits-copy.md).
+  What the connection to Feinwerk Campaigns adds:
+  this Matomo against the platform, the trial and the steps. Promotion:
+  shown only where getConnectionStatus says promote. Every claim is one the platform's own
+  website makes.
 -->
 <template>
   <div class="fwcmp-benefits">
@@ -34,7 +33,7 @@
         </tr>
       </tbody>
     </table>
-    <!-- divs: Morpheus' "#content .card-content p" would set colour and size (W3) -->
+    <!-- divs: Morpheus' "#content .card-content p" would set colour and size -->
     <div class="fwcmp-benefits__trial">{{ tr('BenefitsTrial') }}</div>
     <div class="fwcmp-hint fwcmp-benefits__steps">{{ tr('BenefitsSteps') }}</div>
     <a

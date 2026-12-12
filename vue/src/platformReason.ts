@@ -7,7 +7,7 @@
 
 /**
  * The reasons a connection to Feinwerk Campaigns does not work now (getConnectionStatus.reason),
- * one meaning in every place that shows them (UI review F2, 2026-11-26): the header status line,
+ * one meaning in every place that shows them: the header status line,
  * the admin page, the builder and the connected panel.
  */
 

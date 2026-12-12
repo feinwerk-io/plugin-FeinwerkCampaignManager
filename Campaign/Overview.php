@@ -27,8 +27,8 @@ final class Overview
     public const STATUSES = ['active', 'archived', 'all'];
 
     /**
-     * The phase of a workspace campaign, by its status in Feinwerk Campaigns, which wins over its period (Peter,
-     * 2026-11-26, relayed by CampaignsApp: "b mit ergänzung": the real status, not one derived from the dates).
+     * The phase of a workspace campaign, by its status in Feinwerk Campaigns, which wins over its period: the
+     * real status, not one derived from the dates.
      */
     private const WORKSPACE_PHASES = [
         'draft' => Phase::PREPARING, 'preparing' => Phase::PREPARING, 'ready' => Phase::PREPARING,
@@ -63,7 +63,7 @@ final class Overview
      * @param string $status active, archived or all
      * @param array<string, array{draft: int, live: int, ended: int}> $linkStates key => active saved links per status
      * @param array<string, array{id: string, name: string, status: string, startsOn: ?string, endsOn: ?string, appUrl: ?string}> $workspace
-     *        key => the campaign of the connected workspace's website with that campaign value (Peter, 2026-11-26: "Q2 ja");
+     *        key => the campaign of the connected workspace's website with that campaign value;
      *        its name and dates stand in where the details have none, its status gives the phase (over the dates)
      * @return list<array> see API::getCampaigns
      */

@@ -14,7 +14,8 @@ Feinwerk Campaign Manager builds every link in Matomo itself and checks it while
 - **Campaign details:** give a campaign a display name, a period, a goal (visits, conversions or revenue, also of one
   Matomo goal) and notes for your team.
 - **A link step by step:** where the link leads, where you share it (newsletter, social media, search ads, print and
-  more) and which campaign it belongs to. Source and medium are filled in from the channel you pick.
+  more) and which campaign it belongs to. Source and medium are filled in from the channel you pick, and
+  administrators adapt these channels to the values each website uses.
 - **Checked while you type:** the link is built right away. You see when the target is not one of the website's
   addresses, when it already carries campaign parameters, when Matomo would not store a value, and when another saved
   link already carries the link ID you typed.
@@ -38,7 +39,7 @@ Feinwerk Campaign Manager builds every link in Matomo itself and checks it while
 - **Light and dark mode, in English, German, French, Spanish and Italian.**
 
 **More with Feinwerk Campaigns (optional):** connect Matomo to a workspace of the Feinwerk Campaigns platform and you
-also get short links for sharing on fnwrk.com, fnwrk.ch or fnwrk.eu; QR codes whose target can change after printing
+also get short links for sharing, from the Business plan also under your own domain; QR codes whose target can change after printing
 (SVG, PNG, PDF, EPS); click and scan counts without cookies; a naming convention in which each field knows its permitted
 values, for your team and agencies; link checks of redirects, tracking parameters and Matomo's counting, with a mail when
 something breaks; and a campaign calendar. 30-day free trial, it ends automatically and needs no payment details.
@@ -113,7 +114,10 @@ to its end or today, at most 92 days), whatever period is selected:
 1. **Where does the link lead?** Enter the full address of the page, starting with `https://`. Its own query and
    anchor are kept. An address that already contains campaign parameters is refused: the link gets its own.
 2. **Where do you share it?** Pick a channel. It fills in source and medium; for social media, print and similar
-   channels pick or type the source.
+   channels pick or type the source. Administrators of the website adapt the channels under **Edit templates**:
+   rename them, change their source, medium and suggested sources, hide them, add their own, or go back to the
+   shipped ones. While the website belongs to a workspace in Feinwerk Campaigns, the channels and ad platforms of the
+   workspace are shown instead, so the links follow its naming convention.
 3. **Which campaign does it belong to?** Type the campaign name or click one you already use.
 4. **Link type:** without a connection to Feinwerk Campaigns a link only; short links and QR codes come from the platform
    (see *Connection to Feinwerk Campaigns* below).
@@ -123,7 +127,7 @@ link again finds the saved one instead of making a copy. **More fields, dates an
 parameter names, the first and last day of use and a note for your team.
 
 Who may do what: everyone with view access to a website builds and copies links and sees the list; write access is
-needed to save, change and archive.
+needed to save, change and archive; admin access to change the website's channel templates.
 
 ### Campaigns › Links
 
@@ -180,8 +184,9 @@ Matomo usually stores campaign names and keywords in lower case, so the links us
 ## API
 
 Everything the pages do is also available through Matomo's HTTP API, module `FeinwerkCampaignManager` (for scripts and AI
-assistants). Reading needs view access to the website, saving and changing write access. Invalid input answers with
-HTTP 400 and a message that names the parameter and the allowed values; an unknown link ID answers with HTTP 404.
+assistants). Reading needs view access to the website, saving and changing write access, changing the channel templates
+admin access. Invalid input answers with HTTP 400 and a message that names the parameter and the allowed values; an
+unknown link ID or template key answers with HTTP 404.
 Send changes as POST requests.
 
 | Method | What it does | Example |
@@ -206,7 +211,11 @@ Send changes as POST requests.
 | `previewPlatformLink` | Builds and checks a link with the workspace's convention without creating it (connected, write access) | `method=FeinwerkCampaignManager.previewPlatformLink&idSite=1&targetUrl=https%3A%2F%2Fexample.com%2F&platformCampaignId=CAMP1&source=newsletter&medium=email&shortLink=1` |
 | `addPlatformLink` | Creates the link in the workspace, live at once, with a short link and QR code when asked, and keeps it in the saved links (connected, write access) | `method=FeinwerkCampaignManager.addPlatformLink&idSite=1&targetUrl=https%3A%2F%2Fexample.com%2F&platformCampaignId=CAMP1&source=newsletter&medium=email&shortLink=1&dynamicQr=1` |
 | `getParameterSets` | The parameter names a link can use here and which ones Matomo stores | `method=FeinwerkCampaignManager.getParameterSets&idSite=1` |
-| `getTemplates` | The channel templates of the builder | `method=FeinwerkCampaignManager.getTemplates&idSite=1` |
+| `getTemplates` | The website's channel templates of the builder; `includeHidden=1` also lists the hidden ones | `method=FeinwerkCampaignManager.getTemplates&idSite=1&includeHidden=1` |
+| `addTemplate` | Adds an own channel template (admin access) | `method=FeinwerkCampaignManager.addTemplate&idSite=1&label=Podcast&medium=audio&sources=spotify,apple` |
+| `updateTemplate` | Changes a template's name, source, medium or suggested sources, or hides or shows it; parameters left out stay (admin access) | `method=FeinwerkCampaignManager.updateTemplate&idSite=1&key=paid_social&medium=paid` |
+| `deleteTemplate` | Deletes an own template; shipped ones are hidden instead (admin access) | `method=FeinwerkCampaignManager.deleteTemplate&idSite=1&key=own1` |
+| `resetTemplates` | Goes back to the shipped templates (admin access) | `method=FeinwerkCampaignManager.resetTemplates&idSite=1` |
 | `previewLink` | Builds and checks a link without saving it | `method=FeinwerkCampaignManager.previewLink&idSite=1&targetUrl=https%3A%2F%2Fexample.com%2F&campaign=autumn-sale&source=newsletter&medium=email` |
 | `addLink` | Saves a link, or returns the saved one when it exists | `method=FeinwerkCampaignManager.addLink&idSite=1&targetUrl=https%3A%2F%2Fexample.com%2F&campaign=autumn-sale&source=newsletter&medium=email&note=November` |
 | `updateLink` | Changes the given fields of a saved link; an empty value clears one. A live link only changes its note and days of use | `method=FeinwerkCampaignManager.updateLink&idSite=1&idLink=7&medium=social` |
@@ -223,7 +232,8 @@ and read back with `getParameterSets` (`lowercaseValues`).
 
 ## Your data
 
-Saved links and campaign details stay in your Matomo database (tables `fw_campaigns_link` and `fw_campaigns_campaign`).
+Saved links, campaign details (tables `fw_campaigns_link` and `fw_campaigns_campaign`) and adapted channel templates
+(Matomo's options table) stay in your Matomo database.
 Without a connection to Feinwerk Campaigns, the only thing that leaves your Matomo is a feedback vote when someone clicks
 a thumb (next section).
 
@@ -231,7 +241,8 @@ When a super user connects, their browser sends the Feinwerk Campaigns platform 
 address, a check value and, to prefill sign-in or sign-up, their e-mail address and the websites of this Matomo (id,
 name and addresses). After the confirmation your Matomo server keeps the connection's access key (in Matomo's options
 table, never in the browser) and calls the platform with it only: for the connection's status, the workspace's websites,
-naming convention and campaigns, to create campaigns and links with short links and QR codes, and to download QR codes.
+naming convention (with its channels and ad platforms) and campaigns, to create campaigns and links with short links and
+QR codes, and to download QR codes.
 No visitor data and no Matomo access token go to the platform. What the platform keeps is described in its privacy
 policy (section on the Matomo plugin).
 

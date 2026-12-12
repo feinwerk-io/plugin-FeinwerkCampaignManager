@@ -26,7 +26,7 @@ final class Pkce
         return self::base64url(hash('sha256', $verifier, true));
     }
 
-    /** the state echoed back by the platform: 43 characters (the contract allows 16 to 200) */
+    /** the state echoed back by the platform: 43 characters (the platform allows 16 to 200) */
     public static function state(): string
     {
         return self::base64url(random_bytes(32));

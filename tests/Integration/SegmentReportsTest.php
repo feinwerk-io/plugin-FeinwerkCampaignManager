@@ -17,7 +17,7 @@ use Piwik\Tests\Framework\TestCase\IntegrationTestCase;
 
 /**
  * Campaign pages link segmented reports (devices, pages, goals) only where Matomo archives an ad-hoc segment on request;
- * most instances archive by cron only, and there the segmented report stays empty (Peter, 2026-11-25). The visitor log
+ * most instances archive by cron only, and there the segmented report stays empty. The visitor log
  * is linked always.
  *
  * @group FeinwerkCampaignManager

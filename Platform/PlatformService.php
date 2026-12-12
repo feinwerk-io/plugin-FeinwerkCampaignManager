@@ -263,7 +263,7 @@ class PlatformService
     }
 
     /**
-     * The workspace website of a Matomo site (CampaignsApp's rule of 2026-11-26, from its /websites code): first the
+     * The workspace website of a Matomo site, by the platform's own rule: first the
      * website that reads from this Matomo (this_matomo) with this site id; else one whose domains contain the site's
      * host and that is not tied to another site of this Matomo, preferring the one that carries this site id (a
      * website created at consent carries it with this_matomo false); null when none fits (the platform keeps one
@@ -324,7 +324,7 @@ class PlatformService
 
     /**
      * This Matomo's sites against the websites of the workspace, one page of sites, for the admin page and API clients
-     * (UI review R51 D3): the same mapping as website(), from the cached GET /websites and two queries for all site
+     *: the same mapping as website(), from the cached GET /websites and two queries for all site
      * URLs, never one query per site.
      *
      * @return array{sites: list<array{idSite: int, name: string, url: string, website: ?array{id: string, name: string,
@@ -370,8 +370,8 @@ class PlatformService
     public const WORKSPACE_CAMPAIGNS_TTL = 300;
 
     /**
-     * The workspace campaigns of the website this Matomo site belongs to, for the overview and All campaigns (Peter,
-     * 2026-11-26: "Q2 ja"): cached WORKSPACE_CAMPAIGNS_TTL seconds per website, so page views do not add platform calls;
+     * The workspace campaigns of the website this Matomo site belongs to, for the overview and All campaigns:
+     * cached WORKSPACE_CAMPAIGNS_TTL seconds per website, so page views do not add platform calls;
      * [] when the site maps to no website.
      *
      * @param list<string> $siteUrls the site's addresses (main URL and aliases)
@@ -398,7 +398,7 @@ class PlatformService
 
     /**
      * The campaigns of one workspace website, page by page (next_cursor) until $limit are found or CAMPAIGN_PAGES are
-     * read. The platform filters by website_id (since 2026-11-26); the local filter stays, so an older platform answer
+     * read. The platform filters by website_id; the local filter stays, so an older platform answer
      * with every campaign of the workspace is narrowed here too.
      *
      * @return list<array<string, mixed>>
@@ -424,7 +424,7 @@ class PlatformService
     }
 
     /**
-     * Creates a campaign draft for the website (§4 POST /campaigns). The same name and parameter again within 24 hours
+     * Creates a campaign draft for the website (POST /campaigns). The same name and parameter again within 24 hours
      * replays the first answer (Idempotency-Key); the same parameter later answers existed.
      *
      * @return array{campaign: array, existed: bool}
@@ -445,7 +445,7 @@ class PlatformService
         return ['campaign' => is_array($answer['campaign'] ?? null) ? $answer['campaign'] : [], 'existed' => !empty($answer['existed'])];
     }
 
-    /** builds and checks a link without saving (§4 POST /links/preview) */
+    /** builds and checks a link without saving (POST /links/preview) */
     public function previewLink(string $lang, array $body): array
     {
         $connection = $this->working();
@@ -453,7 +453,7 @@ class PlatformService
     }
 
     /**
-     * Creates the link in the workspace (§4 POST /links); the same body again within 24 hours replays the first answer.
+     * Creates the link in the workspace (POST /links); the same body again within 24 hours replays the first answer.
      *
      * @return array{link: array, existed: bool}
      */
@@ -475,7 +475,7 @@ class PlatformService
     }
 
     /**
-     * A key per request body: the same body within 24 hours replays the platform's first answer (contract §3), so a
+     * A key per request body: the same body within 24 hours replays the platform's first answer, so a
      * double click or a retry after a timeout never creates two campaigns or links.
      */
     private static function idempotencyKey(string $kind, array $body): string

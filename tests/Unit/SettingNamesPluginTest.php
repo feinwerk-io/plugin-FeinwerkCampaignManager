@@ -12,7 +12,7 @@ namespace Piwik\Plugins\FeinwerkCampaignManager\tests\Unit;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Website settings name their plugin (house rule, Peter 2026-11-27): Matomo lists every plugin's website settings
+ * Website settings name their plugin: Matomo lists every plugin's website settings
  * without a heading, so each help text starts with the plugin name, untranslated, in every language.
  */
 class SettingNamesPluginTest extends TestCase

@@ -58,7 +58,7 @@ class LinkPresenter
             'updatedBy' => (string) $row['updated_by'],
             'updatedAt' => self::time($row['updated_at']),
             'archivedAt' => $row['archived_at'] === null ? null : self::time($row['archived_at']),
-            // platform = 0 hides everything about the platform (Peter's decision 1 of 2026-11-23)
+            // platform = 0 hides everything about the platform
             'platform' => empty($row['platform_link_id']) || !self::platformShown() ? null : [
                 'id' => (string) $row['platform_link_id'],
                 'campaignId' => ($row['platform_campaign_id'] ?? null) === null ? null : (string) $row['platform_campaign_id'],

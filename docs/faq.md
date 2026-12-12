@@ -18,21 +18,25 @@ __Do I need the Marketing Campaigns Reporting plugin?__
 
 No, Campaign Manager works without it. With that free plugin, Matomo also stores source, medium, content, group, placement and a link ID, so each saved link is counted on its own. Without it the links of a campaign share their numbers, which is why the overview recommends the plugin.
 
+__Can I adapt the channels in the link builder?__
+
+Yes. Administrators of a website open Edit templates in the link builder. They rename the channels, change their source, medium and suggested sources (for example paid instead of paid_social), hide them, add their own or go back to the shipped ones. The changes apply to this website only; saved links stay as they are.
+
 __What do draft, live and ended mean?__
 
 A new link is a draft and can change freely. It is live once you mark it live, its first day of use is reached or Matomo counts its first visit; from then on its target and campaign values stay, so its numbers stay comparable. After its last day of use it is ended.
 
 __Where is my data stored?__
 
-Saved links and campaign details stay in your Matomo database. Without a connection to Feinwerk Campaigns, the only thing that leaves your Matomo is a feedback vote when someone clicks a thumb. Connected, your Matomo server calls the platform with the connection's access key to read the workspace's convention and campaigns and to create campaigns, links, short links and QR codes; no visitor data is sent.
+Saved links, campaign details and adapted channel templates stay in your Matomo database. Without a connection to Feinwerk Campaigns, the only thing that leaves your Matomo is a feedback vote when someone clicks a thumb. When a super user connects Matomo to Feinwerk Campaigns, their browser sends the platform the address of this Matomo, a return address, a check value and, to prefill sign-in or sign-up, their e-mail address and the websites of this Matomo (id, name and addresses). Connected, your Matomo server calls the platform only with the connection's access key: to read the workspace's websites, naming convention (with its channels and ad platforms) and campaigns and to create campaigns, links, short links and QR codes. No visitor data and no Matomo access token go to the platform.
 
 __Which Matomo versions and permissions does Campaign Manager need?__
 
-Matomo 5.0 or later and Matomo 6, light and dark mode, in English, German, French, Spanish and Italian. With view access to a website you can build and copy links and see the numbers; saving and changing them needs write access.
+Matomo 5.0 or later and Matomo 6, light and dark mode, in English, German, French, Spanish and Italian. With view access to a website you can build and copy links and see the numbers; saving and changing them needs write access, adapting the channels of the link builder admin access.
 
 __Can I connect it to Feinwerk Campaigns?__
 
-Yes, optionally. A super user connects this Matomo to a workspace of the Feinwerk Campaigns platform under Administration, Platform, Feinwerk Campaigns. Connected, the link builder creates links in the workspace with its campaigns and naming convention, with a short link and a dynamic QR code. Without a connection everything else works the same.
+Yes, optionally. A super user connects this Matomo to a workspace of the Feinwerk Campaigns platform under Administration, Platform, Feinwerk Campaigns. Connected, the link builder creates links in the workspace with its campaigns, channels, ad platforms and naming convention, with a short link and a dynamic QR code. Without a connection everything else works the same.
 
 __Can I use it through the API or an AI assistant?__
 

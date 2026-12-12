@@ -24,7 +24,7 @@ class MeasurableSettings extends \Piwik\Settings\Measurable\MeasurableSettings
 
     protected function init()
     {
-        // the plugin's name, the same in every language (house rule)
+        // the plugin's name, the same in every language
         $this->title = 'Feinwerk Campaign Manager';
 
         $this->lowercaseValues = $this->makeSetting('lowercase_values', true, FieldConfig::TYPE_BOOL, function (FieldConfig $field) {

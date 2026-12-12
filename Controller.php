@@ -61,7 +61,7 @@ class Controller extends \Piwik\Plugin\Controller
     }
 
     /**
-     * The click on "Connect": a form with the connect request that sends itself to the platform (contract §1.1), with
+     * The click on "Connect": a form with the connect request that sends itself to the platform, with
      * a visible button for browsers without JavaScript. POST with the page's nonce; super users only.
      */
     public function connectStart()
@@ -110,7 +110,7 @@ class Controller extends \Piwik\Plugin\Controller
     }
 
     /**
-     * The return from the platform (contract §1.3): code and state, or error and state. The state was stored at the
+     * The return from the platform: code and state, or error and state. The state was stored at the
      * start for this login; the code is exchanged server side; then on to the clean admin page, so code and state
      * leave the address bar and no Referer carries them.
      */
@@ -307,6 +307,9 @@ class Controller extends \Piwik\Plugin\Controller
         if ($result['ok']) {
             Url::redirectToUrl(ConnectorInstaller::CONNECTOR_URL);
         }
+
+        // the snapshot is from before the click: read the situation the attempt left (downloaded but not activated)
+        ConnectorInstaller::forgetEnvironment();
 
         return $this->renderConnectorInstaller(ConnectorInstaller::environment(), $result);
     }

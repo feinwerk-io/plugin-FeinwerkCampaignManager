@@ -13,11 +13,15 @@
     <ActivityIndicator :loading="loading" />
     <Alert v-if="loadError" severity="danger">
       {{ loadError }}
-      <button type="button" class="btn-flat fwcmp-retry" @click="load">{{ tr('Retry') }}</button>
+      <button
+        type="button"
+        class="btn btn-outline fwcmp-retry"
+        @click="load"
+      >{{ tr('Retry') }}</button>
     </Alert>
     <Alert v-if="missingLink" severity="warning">
       {{ tr('LinkNotFound') }}
-      <button type="button" class="btn-flat fwcmp-retry" @click="openList">
+      <button type="button" class="btn btn-outline fwcmp-retry" @click="openList">
         {{ tr('ToTheLinks') }}
       </button>
     </Alert>
@@ -31,11 +35,11 @@
           <span v-if="liveSinceText" class="fwcmp-editing__since">{{ liveSinceText }}</span>
           <button
             type="button"
-            class="btn-flat fwcmp-editing__new"
+            class="btn btn-outline fwcmp-editing__new"
             @click="startNew"
           >{{ tr('NewLink') }}</button>
         </p>
-        <!-- made in Feinwerk Campaigns: its short link, QR code and the link there (R51 W1) -->
+        <!-- made in Feinwerk Campaigns: its short link, QR code and the link there -->
         <p v-if="editingPlatform" class="fwcmp-editing__platform">
           <template v-if="editingPlatform.shortUrl">
             <code class="fwcmp-shortpill">{{ shortPill(editingPlatform.shortUrl) }}</code>
@@ -79,13 +83,13 @@
           <button
             ref="confirmHeader"
             type="button"
-            class="btn"
+            class="btn fwcmp-primary"
             :disabled="markingLive"
             @click="markLive"
           >{{ tr('MarkLiveYes') }}</button>
           <button
             type="button"
-            class="btn-flat"
+            class="btn btn-outline"
             @click="confirmLiveAt = ''"
           >{{ tr('Cancel') }}</button>
         </div>
@@ -186,21 +190,81 @@
         <h3 class="fwcmp-step__title">
           <span class="fwcmp-step__no" aria-hidden="true">2</span>{{ tr('StepChannel') }}
         </h3>
-        <div class="fwcmp-tiles" role="group" :aria-label="tr('StepChannel')">
-          <button
-            v-for="t in templates"
-            :key="t.key"
-            type="button"
-            class="fwcmp-tile"
-            :aria-pressed="activeTemplate && activeTemplate.key === t.key ? 'true' : 'false'"
-            @click="applyTemplate(t)"
-          >
-            <span class="fwcmp-tile__label">{{ t.label }}</span>
-            <span class="fwcmp-tile__hint">{{ templateHint(t) }}</span>
-          </button>
+        <!-- the tiles wait for the connection status: the workspace's channels replace the
+          website's own templates while connected, and the row should not change under a click -->
+        <div v-if="tilesLoading" class="fwcmp-hint fwcmp-tiles__loading" role="status">
+          {{ tr('TilesLoading') }}
         </div>
+        <template v-else>
+          <div v-if="fromWorkspace && shownTiles.length" class="fwcmp-hint fwcmp-tiles__from">
+            {{ tr('TilesFromWorkspace') }}
+          </div>
+          <div
+            v-if="mainTiles.length"
+            class="fwcmp-tiles"
+            role="group"
+            :aria-label="tr('StepChannel')"
+          >
+            <button
+              v-for="t in mainTiles"
+              :key="t.key"
+              type="button"
+              class="fwcmp-tile"
+              :aria-pressed="activeTemplate && activeTemplate.key === t.key ? 'true' : 'false'"
+              @click="applyTemplate(t)"
+            >
+              <span class="fwcmp-tile__label">{{ t.label }}</span>
+              <span class="fwcmp-tile__hint">{{ templateHint(t) }}</span>
+            </button>
+          </div>
+          <template v-if="adTiles.length">
+            <button
+              type="button"
+              class="fwcmp-disclosure fwcmp-tiles__toggle"
+              :aria-expanded="adsOpen ? 'true' : 'false'"
+              aria-controls="fwcmp-adtiles"
+              @click="adsOpen = !adsOpen"
+            ><span class="fwcmp-disclosure__mark" aria-hidden="true">{{
+              adsOpen ? '▾' : '▸'
+            }}</span>{{ adsLabel }}</button>
+            <div
+              v-show="adsOpen"
+              id="fwcmp-adtiles"
+              class="fwcmp-tiles"
+              role="group"
+              :aria-label="tr('TilesAdsLabel')"
+            >
+              <button
+                v-for="t in adTiles"
+                :key="t.key"
+                type="button"
+                class="fwcmp-tile"
+                :aria-pressed="activeTemplate && activeTemplate.key === t.key ? 'true' : 'false'"
+                @click="applyTemplate(t)"
+              >
+                <span class="fwcmp-tile__label">{{ t.label }}</span>
+                <span class="fwcmp-tile__hint">{{ templateHint(t) }}</span>
+              </button>
+            </div>
+          </template>
+          <template v-if="!fromWorkspace">
+            <div v-if="!templates.length" class="fwcmp-hint">{{ tr('TemplatesNoneShown') }}</div>
+            <button
+              v-if="canAdmin"
+              type="button"
+              class="fwcmp-linkbutton fwcmp-tiles__edit"
+              @click="templatesOpen = true"
+            >{{ tr('TemplatesEdit') }}</button>
+          </template>
+        </template>
+        <TemplateEditor
+          v-if="canAdmin"
+          v-model:open="templatesOpen"
+          :id-site="idSite"
+          @changed="templates = $event"
+        />
         <div class="fwcmp-row">
-          <div v-for="field in ['source', 'medium']" :key="field" class="fwcmp-col">
+          <div v-for="field in sourceAndMedium" :key="field" class="fwcmp-col">
             <label class="fwcmp-label" :for="`fwcmp-${field}`">{{ label(field) }}</label>
             <input
               :id="`fwcmp-${field}`"
@@ -267,14 +331,14 @@
           :placeholder="tr(fromWorkspace ? 'PlatformLinkCampaignSearch' : 'CampaignPlaceholder')"
           :aria-invalid="hasError('campaign') ? 'true' : 'false'"
           :aria-describedby="fromWorkspace ? 'fwcmp-campaign-hint' : 'fwcmp-campaign-msg'"
-          :readonly="fromWorkspace && platformLink.creatingCampaign"
-          @input="fromWorkspace && platformLink.searchSoon()"
-          @change="fromWorkspace && platformLink.commit()"
-          @keydown.enter="fromWorkspace && platformLink.commit()"
+          :readonly="fromWorkspace && !!platformLink && platformLink.creatingCampaign"
+          @input="fromWorkspace && platformLink && platformLink.searchSoon()"
+          @change="fromWorkspace && platformLink && platformLink.commit()"
+          @keydown.enter="fromWorkspace && platformLink && platformLink.commit()"
         />
         <!-- connected: the workspace's campaigns instead of the values used here -->
         <PlatformCampaignPicker
-          v-if="fromWorkspace"
+          v-if="fromWorkspace && platformLink"
           :store="platformLink"
           input-id="fwcmp-campaign"
           hint-id="fwcmp-campaign-hint"
@@ -308,7 +372,7 @@
         </ul>
       </section>
 
-      <!-- step 4, the link type, in both modes (R51 D2, R51 W10): connected the workspace's types,
+      <!-- step 4, the link type, in both modes: connected the workspace's types,
            not connected the locked ones -->
       <PlatformLinkType
         v-if="platformLink"
@@ -316,8 +380,8 @@
         :app-url="(platform && platform.links.app) || ''"
         input-id="fwcmp-campaign"
       />
-      <!-- not connected: short link and QR code locked, with the neutral line (decision 1 of
-           2026-11-23, in 5.1.0 by Peter's "ja" of 2026-11-26); no benefit copy, not promotion -->
+      <!-- not connected: short link and QR code locked, with the neutral line; no benefit
+           copy, not promotion -->
       <section
         v-else-if="platform && platform.mode === 'standalone' && canWrite && !editing"
         class="fwcmp-step fwcmp-platformlink fwcmp-platformlink--locked"
@@ -332,14 +396,11 @@
             :label="tr('PlatformLinkType')"
           />
         </div>
-        <!-- what the two locked types would give: promotion, so admins only (block G1) -->
+        <!-- what the two locked types would give: promotion, so admins only -->
         <div v-if="platform.promote" class="fwcmp-notice fwcmp-benefits__card">
           <ul class="fwcmp-benefits__previews">
-            <li>
-              <code class="fwcmp-shortpill">fnwrk.com/…</code>
-              <span class="fwcmp-badge">{{ tr('BenefitExample') }}</span>
-              {{ tr('BenefitShortPreview') }}
-            </li>
+            <!-- no short domain named: the customer's own domain counts -->
+            <li>{{ tr('BenefitShortPreview') }}</li>
             <li>{{ tr('BenefitQrPreview') }}</li>
             <li class="fwcmp-benefits__trial">{{ tr('BenefitsTrial') }}</li>
           </ul>
@@ -372,7 +433,7 @@
           <template #footer>
             <a
               v-if="platform.canConnect && platform.connectUrl"
-              class="btn"
+              class="btn fwcmp-primary"
               :href="platform.connectUrl"
             >{{ tr('PlatformConnect') }}</a>
             <span v-else class="fwcmp-hint">{{ tr('PlatformSuperUserConnects') }}</span>
@@ -473,7 +534,7 @@
         <h3 class="fwcmp-step__title">{{ tr('YourLink') }}</h3>
         <!-- connected: the link the workspace makes, never a local one nobody saves -->
         <PlatformLinkResult
-          v-if="fromWorkspace"
+          v-if="fromWorkspace && platformLink"
           :store="platformLink"
           @new-link="startNew"
           @open-list="openList"
@@ -482,7 +543,7 @@
         <p class="fwcmp-sr-only" role="status">{{ statusText }}</p>
         <Alert v-if="previewError" severity="warning">
           {{ tr('PreviewFailed') }}
-          <button type="button" class="btn-flat fwcmp-retry" @click="runPreview">
+          <button type="button" class="btn btn-outline fwcmp-retry" @click="runPreview">
             {{ tr('Retry') }}
           </button>
         </Alert>
@@ -508,20 +569,22 @@
           <!-- one filled button per screen: Save for writers, Copy for view-only users -->
           <button
             type="button"
-            :class="canWrite ? 'btn btn-outline' : 'btn'"
+            :class="canWrite ? 'btn btn-outline' : 'btn fwcmp-primary'"
             :disabled="!shownUrl"
             @click="copyLink"
           >{{ copyLabel }}</button>
-          <SaveButton
+          <!-- not Matomo's SaveButton: it draws its own button, without the readable colour -->
+          <button
             v-if="canWrite"
-            :value="editing ? tr('SaveChanges') : tr('SaveLink')"
-            :disabled="!canSave"
-            :saving="saving"
-            @confirm="save"
-          />
+            type="button"
+            class="btn fwcmp-primary fwcmp-save"
+            :disabled="saving || !canSave"
+            @click="save"
+          >{{ editing ? tr('SaveChanges') : tr('SaveLink') }}</button>
+          <ActivityIndicator v-if="canWrite" :loading="saving" />
         </div>
         <div v-if="copyFailed" class="fwcmp-msg fwcmp-msg--warning">{{ tr('CopyFailed') }}</div>
-        <!-- after copying a saved draft: a quiet offer to mark it live (Peter, 2026-11-25) -->
+        <!-- after copying a saved draft: a quiet offer to mark it live -->
         <div
           v-if="sentHint && !locked && confirmLiveAt !== 'result'"
           class="fwcmp-hint fwcmp-sent"
@@ -538,13 +601,13 @@
           <button
             ref="confirmResult"
             type="button"
-            class="btn"
+            class="btn fwcmp-primary"
             :disabled="markingLive"
             @click="markLive"
           >{{ tr('MarkLiveYes') }}</button>
           <button
             type="button"
-            class="btn-flat"
+            class="btn btn-outline"
             @click="confirmLiveAt = ''"
           >{{ tr('Cancel') }}</button>
         </div>
@@ -580,7 +643,6 @@ import {
   MatomoUrl,
   translate,
 } from 'CoreHome';
-import { SaveButton } from 'CorePluginsAdmin';
 import {
   addLink,
   CheckMessage,
@@ -611,6 +673,7 @@ import PlatformLinkType from './PlatformLinkType.vue';
 import SegmentedSwitch, { SegmentedOption } from './SegmentedSwitch.vue';
 import SidePanel from './SidePanel.vue';
 import PlatformBenefits from './PlatformBenefits.vue';
+import TemplateEditor from './TemplateEditor.vue';
 import { canReconnect, REASON_TEXT } from './platformReason';
 import FeedbackBar, { FeedbackSettings } from './FeedbackBar.vue';
 import PromoLine, { PromoVariables } from './PromoLine.vue';
@@ -678,6 +741,17 @@ function idLinkInHash(): number {
   return Number.isInteger(value) && value > 0 ? value : 0;
 }
 
+/** how long the tiles wait for the connection status before the website's own ones show */
+const STATUS_PATIENCE = 3000;
+
+/** the value an ad network's tile gives this field, undefined when it gives none */
+function networkValue(t: Template, field: FieldKey): string | undefined {
+  if (field === 'content') {
+    return t.content;
+  }
+  return field === 'keyword' ? t.term : undefined;
+}
+
 interface State {
   loading: boolean;
   loadError: string;
@@ -686,8 +760,19 @@ interface State {
   platform: ConnectionStatus | null;
   /** the connected part: while this Matomo is connected, for writers, not while editing */
   platformLink: PlatformLink | null;
-  /** the side panel with what the connection adds (block G2) */
+  /** the side panel with what the connection adds */
   benefitsOpen: boolean;
+  /** the template editor (website admins) */
+  templatesOpen: boolean;
+  /** the key of the tile last clicked */
+  chosenTile: string;
+  /** what the last ad network tile wrote into content and keyword, and what stood there before */
+  tileWrote: Partial<Record<FieldKey, { value: string; before: string }>>;
+  /** the ad network tiles are shown */
+  adsOpen: boolean;
+  /** the connection status was answered (or took too long): the tiles can show */
+  platformKnown: boolean;
+  platformTimer: number;
   ready: boolean;
   parameterSets: ParameterSets;
   templates: Template[];
@@ -732,6 +817,8 @@ export default defineComponent({
   props: {
     idSite: { type: Number, required: true },
     canWrite: { type: Boolean, default: false },
+    /** admin access to the website: may change the builder's templates */
+    canAdmin: { type: Boolean, default: false },
     siteUrl: { type: String, default: '' },
     /** the feedback row at the end of the page (Feinwerk kit); null in Widgetize embeds */
     feedback: { type: Object as PropType<FeedbackSettings | null>, default: null },
@@ -746,10 +833,10 @@ export default defineComponent({
     PlatformLinkResult,
     PlatformLinkType,
     PromoLine,
-    SaveButton,
     SegmentedSwitch,
     SidePanel,
     PlatformBenefits,
+    TemplateEditor,
   },
   data(): State {
     return {
@@ -759,6 +846,12 @@ export default defineComponent({
       platform: null,
       platformLink: null,
       benefitsOpen: false,
+      templatesOpen: false,
+      chosenTile: '',
+      tileWrote: {},
+      adsOpen: false,
+      platformKnown: false,
+      platformTimer: 0,
       ready: false,
       parameterSets: {
         sets: [],
@@ -806,9 +899,16 @@ export default defineComponent({
       this.platform = status;
     }).catch(() => {
       this.platform = null;
+    }).finally(() => {
+      this.platformKnown = true;
     });
+    // a slow answer does not hold the tiles back for long
+    this.platformTimer = window.setTimeout(() => {
+      this.platformKnown = true;
+    }, STATUS_PATIENCE);
   },
   beforeUnmount() {
+    window.clearTimeout(this.platformTimer);
     if (this.timer) {
       window.clearTimeout(this.timer);
     }
@@ -820,6 +920,12 @@ export default defineComponent({
     }
   },
   watch: {
+    /** values of an ad network (also restored ones) show the ad network tiles */
+    activeTemplate(t: Template | null) {
+      if (t && t.kind === 'network') {
+        this.adsOpen = true;
+      }
+    },
     /** a fresh store each time, so nothing of an earlier link stays (as the panel's v-if did) */
     platformActive(active: boolean) {
       if (this.platformLink) {
@@ -859,6 +965,9 @@ export default defineComponent({
     fromWorkspace(): boolean {
       return !!this.platformLink && this.platformLink.ready;
     },
+    sourceAndMedium(): FieldKey[] {
+      return ['source', 'medium'];
+    },
     creating(): boolean {
       return !!this.platformLink && this.platformLink.creating;
     },
@@ -873,7 +982,7 @@ export default defineComponent({
       }
       return this.hasError('targetUrl') ? this.tr('PlatformLinkMissingFix') : '';
     },
-    /** not connected: the link types shown locked (decision 1) */
+    /** not connected: the link types shown locked */
     lockedTypes(): SegmentedOption[] {
       return ['link', 'short', 'qr'].map((t) => ({
         value: t,
@@ -882,7 +991,7 @@ export default defineComponent({
         title: t !== 'link' ? this.tr('PlatformNeedsConnection') : undefined,
       }));
     },
-    /** connected but not usable now: the admin page's sentence for the reason (UI review F2) */
+    /** connected but not usable now: the admin page's sentence for the reason */
     platformReasonText(): string {
       const key = this.platform ? REASON_TEXT[this.platform.reason] : '';
       return this.tr(key || 'PlatformUnavailableHere');
@@ -902,14 +1011,48 @@ export default defineComponent({
       return fields;
     },
     /** the channel whose values the form carries, so the tile follows the fields */
+    /** the tile the values belong to: the one clicked while they still fit, else a matching one */
     activeTemplate(): Template | null {
       const medium = this.form.medium.trim().toLowerCase();
       const source = this.form.source.trim().toLowerCase();
       if (medium === '') {
         return null;
       }
-      const exact = this.templates.find((t) => t.medium === medium && t.source === source);
-      return exact || this.templates.find((t) => t.medium === medium && t.source === '') || null;
+      const tiles = this.shownTiles;
+      const fits = (t: Template) => t.medium.toLowerCase() === medium;
+      const chosen = tiles.find((t) => t.key === this.chosenTile);
+      if (chosen && fits(chosen)
+        && (chosen.source === '' || chosen.source.toLowerCase() === source)) {
+        return chosen;
+      }
+      const exact = tiles.find((t) => fits(t) && t.source.toLowerCase() === source);
+      return exact || tiles.find((t) => fits(t) && t.source === '') || null;
+    },
+    /** step 2's tiles: the workspace's channels and ad networks while it has this website */
+    shownTiles(): Template[] {
+      return this.fromWorkspace && this.platformLink ? this.platformLink.tiles : this.templates;
+    },
+    mainTiles(): Template[] {
+      return this.shownTiles.filter((t) => t.kind !== 'network');
+    },
+    adTiles(): Template[] {
+      return this.shownTiles.filter((t) => t.kind === 'network');
+    },
+    /** folded, the line names the chosen ad platform: no tile in sight shows it */
+    adsLabel(): string {
+      const text = this.tr('TilesAds', `${this.adTiles.length}`);
+      const chosen = this.activeTemplate;
+      return !this.adsOpen && chosen && chosen.kind === 'network'
+        ? this.tr('LabelValue', text, chosen.label) : text;
+    },
+    /** until the connection status is known, and while the workspace is asked for its channels */
+    tilesLoading(): boolean {
+      if (!this.platformKnown) {
+        // only who may create links there, and for a new link, gets the workspace's tiles
+        return this.canWrite && !this.editing;
+      }
+      return this.platformActive && !!this.platformLink && this.platformLink.loading
+        && !this.platformLink.ready;
     },
     /** warnings without a place of their own (not_read of hidden fields) */
     otherWarnings(): CheckMessage[] {
@@ -934,7 +1077,7 @@ export default defineComponent({
       const short = this.editingPlatform && this.editingPlatform.shortUrl;
       return this.tr(short ? 'LinkIsLivePlatform' : 'LinkIsLive');
     },
-    /** a live or ended link: target and values stay, note and dates change (decision 6) */
+    /** a live or ended link: target and values stay, note and dates change */
     locked(): boolean {
       return this.editing > 0 && this.editingStatus !== '' && this.editingStatus !== 'draft';
     },
@@ -1113,8 +1256,14 @@ export default defineComponent({
       this.editingLabel = sourceMedium.length
         ? `${link.values.campaign} (${sourceMedium.join(' / ')})`
         : link.values.campaign;
+      this.forgetTile();
       this.form = formOf(link);
       this.savedForm = JSON.stringify(this.form);
+    },
+    /** another link in the form: no tile wrote its values */
+    forgetTile() {
+      this.chosenTile = '';
+      this.tileWrote = {};
     },
     startNew() {
       // the browser's own dialog: accessible, and Matomo 5.0 has no confirm component to reuse
@@ -1136,6 +1285,7 @@ export default defineComponent({
       this.editingPlatform = null;
       this.wentLive = false;
       this.fromLive = '';
+      this.forgetTile();
       this.form = emptyForm(this.parameterSets.defaultSet);
       this.savedForm = '';
       this.result = null;
@@ -1151,6 +1301,27 @@ export default defineComponent({
       });
     },
     applyTemplate(t: Template) {
+      const before = this.activeTemplate;
+      (['content', 'keyword'] as FieldKey[]).forEach((field) => {
+        const wrote = this.tileWrote[field];
+        const left = before && before.kind === 'network' ? networkValue(before, field) : undefined;
+        // what the last ad network wrote goes with it, and what stood there before comes back;
+        // without that memory (restored values) the value of the matching network goes
+        if (wrote && this.form[field] === wrote.value) {
+          this.form[field] = wrote.before;
+        } else if (!wrote && left !== undefined && this.form[field] === left) {
+          this.form[field] = '';
+        }
+        delete this.tileWrote[field];
+        const value = networkValue(t, field);
+        if (value !== undefined) {
+          this.tileWrote[field] = { value, before: this.form[field] };
+          this.form[field] = value;
+          // the values the network sets stay in sight
+          this.moreOpen = true;
+        }
+      });
+      this.chosenTile = t.key;
       this.form.medium = t.medium;
       this.form.source = t.source;
       window.setTimeout(() => {
@@ -1171,7 +1342,9 @@ export default defineComponent({
       const unique = values.filter((v, i) => values.indexOf(v) === i);
       return unique.filter(
         (v) => v.toLowerCase() !== typed && (typed === '' || v.toLowerCase().includes(typed)),
-      ).slice(0, 6);
+        // a channel shows every source it suggests, at most twelve
+      ).slice(0, Math.max(6, field === 'source' && this.activeTemplate
+        ? this.activeTemplate.sources.length : 0));
     },
     isMcrNotice(m: CheckMessage): boolean {
       return m.code === 'not_read' && m.details.needs === 'MarketingCampaignsReporting';
@@ -1319,7 +1492,7 @@ export default defineComponent({
         // the save error stays as it is
       });
     },
-    /** "Als live markieren" asks first: it cannot be undone (Peter, 2026-11-25) */
+    /** "Als live markieren" asks first: it cannot be undone */
     askLive(at: string) {
       if (!this.editing || this.dirty) {
         return;
@@ -1369,6 +1542,7 @@ export default defineComponent({
       this.fromLive = from;
       this.saved = '';
       this.saveError = '';
+      this.forgetTile();
       this.form = form;
       this.savedForm = '';
       this.result = null;

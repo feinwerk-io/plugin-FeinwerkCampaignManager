@@ -1,9 +1,10 @@
-{# Connect only under the link type on this page (Peter, 2026-11-26: "Q1 nur unter der Link-Art") #}
+{# Connect only under the link type on this page #}
 <div class="fwcmp-platformstatus-mount" vue-entry="FeinwerkCampaignManager.PlatformStatus" hide-connect="true"></div>
 <div class="fwcmp-mount"
      vue-entry="FeinwerkCampaignManager.LinkBuilder"
      id-site="{{ idSite|e('html_attr') }}"
      can-write="{{ canWrite ? 'true' : 'false' }}"
+     can-admin="{{ canAdmin ? 'true' : 'false' }}"
      {% if feedback %}feedback="{{ feedback|json_encode|e('html_attr') }}"{% endif %}
      {% if promo %}promo="{{ promo|json_encode|e('html_attr') }}"{% endif %}
      site-url="{{ siteUrl|e('html_attr') }}"></div>

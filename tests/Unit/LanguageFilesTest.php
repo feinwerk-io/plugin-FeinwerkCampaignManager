@@ -12,8 +12,7 @@ namespace Piwik\Plugins\FeinwerkCampaignManager\tests\Unit;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Every plugin ships at least German, English, French, Spanish and Italian (Peter, 2026-11-19: "bitte alle Plugins
- * mindestens in französisch, spanisch, italienisch, deutsch, englisch ausliefern"): every language file has exactly the
+ * Every plugin ships at least German, English, French, Spanish and Italian: every language file has exactly the
  * sections and keys of en.json in their order, the same placeholders, no en or em dash and no URL.
  */
 class LanguageFilesTest extends TestCase
@@ -86,6 +85,40 @@ class LanguageFilesTest extends TestCase
                     self::assertStringNotContainsString('http', $text, "$language: $key has a URL");
                 }
             }
+        }
+    }
+
+    /**
+     * French puts a space before : ; ! and ?. It must be a no-break space (U+00A0): with a plain one the browser may
+     * wrap and start a line with the mark on a narrow screen.
+     */
+    public function test_french_has_a_no_break_space_before_double_marks(): void
+    {
+        foreach (self::sections('fr') as $texts) {
+            foreach ($texts as $key => $text) {
+                self::assertSame(0, preg_match('/ [:;!?]/u', $text), "fr: $key has a plain space before : ; ! or ?");
+                self::assertSame(0, preg_match('/« | »/u', $text), "fr: $key has a plain space inside « »");
+            }
+        }
+    }
+
+    /** the page is called "Link-Baukasten" in German; a text that names it uses the same word */
+    public function test_german_texts_call_the_link_builder_by_its_german_name(): void
+    {
+        foreach (self::sections('de') as $texts) {
+            foreach ($texts as $key => $text) {
+                self::assertStringNotContainsString('Link-Builder', $text, "de: $key");
+            }
+        }
+    }
+
+    /** code never joins a label and a value with its own colon: the translation carries it (French spaces it) */
+    public function test_the_label_value_text_spaces_the_colon_in_french(): void
+    {
+        foreach (self::LANGUAGES as $language) {
+            $text = self::sections($language)['FeinwerkCampaignManager']['LabelValue'] ?? null;
+            self::assertIsString($text, "$language: LabelValue is missing");
+            self::assertSame($language === 'fr' ? "%1\$s\u{00A0}: %2\$s" : '%1$s: %2$s', $text, "$language: LabelValue");
         }
     }
 }

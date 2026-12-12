@@ -18,12 +18,12 @@
     @update:open="$emit('update:open', $event)"
   >
     <form class="fwcmp-details" @submit.prevent="saveDetails">
-      <!-- while connected a new campaign is also created in the workspace: said first (R52 D1) -->
+      <!-- while connected a new campaign is also created in the workspace: said first -->
       <div v-if="checkingWorkspace" class="fwcmp-hint" role="status">
         {{ tr('CampaignCheckingWorkspace') }}
       </div>
       <div
-        v-else-if="toWorkspace"
+        v-else-if="toWorkspace && workspace"
         class="fwcmp-notice fwcmp-details__workspace"
       >{{ tr('CampaignAlsoInWorkspace', workspace.workspace, workspace.website) }}</div>
       <div
@@ -31,7 +31,7 @@
         class="fwcmp-hint fwcmp-details__workspace"
         role="status"
       >{{ workspaceError }}</div>
-      <!-- details of a workspace campaign stay in this Matomo (R52 W6) -->
+      <!-- details of a workspace campaign stay in this Matomo -->
       <div v-if="rowAppUrl" class="fwcmp-hint fwcmp-details__localonly">
         {{ tr('CampaignDetailsLocalOnly') }}
         <a
@@ -42,26 +42,29 @@
           :title="tr('PlatformOpenCampaignTooltip')"
         >Feinwerk Campaigns<span class="icon-outlink" aria-hidden="true" /></a>
       </div>
-      <!-- a new campaign: the name first in both modes, so nothing moves when the check returns -->
-      <label class="fwcmp-label" for="fwcmp-d-name">
-        {{ toWorkspace ? tr('CampaignNameLabel') : tr('DisplayName') }}
-      </label>
-      <input
-        id="fwcmp-d-name"
-        v-model="form.name"
-        class="fwcmp-input"
-        type="text"
-        maxlength="255"
-        autocomplete="off"
-        :aria-required="toWorkspace ? 'true' : 'false'"
-      />
-      <!-- "Add details" of an existing value: the value is its key, shown, not changed (R52 W5) -->
+      <!-- a new campaign: the name first in both modes, so nothing moves when the check returns;
+        in a box of its own, as Matomo colours the label after a focused input -->
+      <div>
+        <label class="fwcmp-label" for="fwcmp-d-name">
+          {{ toWorkspace ? tr('CampaignNameLabel') : tr('DisplayName') }}
+        </label>
+        <input
+          id="fwcmp-d-name"
+          v-model="form.name"
+          class="fwcmp-input"
+          type="text"
+          maxlength="255"
+          autocomplete="off"
+          :aria-required="toWorkspace ? 'true' : 'false'"
+        />
+      </div>
+      <!-- "Add details" of an existing value: the value is its key, shown, not changed -->
       <div v-if="fixedValue" class="fwcmp-details__value">
         <span class="fwcmp-label">{{ tr('CampaignValue') }}</span>
         <code class="fwcmp-card__value">{{ fixedValue }}</code>
       </div>
       <template v-else-if="!editingCampaign">
-        <!-- connected: the workspace forms the value unless someone sets it (R52 D1) -->
+        <!-- connected: the workspace forms the value unless someone sets it -->
         <div v-if="toWorkspace && !ownValue" class="fwcmp-hint fwcmp-details__fromname">
           {{ tr('CampaignValueFromName') }}
           <button
@@ -157,19 +160,19 @@
       />
       <Alert v-if="existingDetails" severity="warning">
         {{ tr('CampaignHasDetails', existingDetails.campaign) }}
-        <button type="button" class="btn-flat fwcmp-retry" @click="editExisting">
+        <button type="button" class="btn btn-outline fwcmp-retry" @click="editExisting">
           {{ existingDetails.archived ? tr('RestoreAndEdit') : tr('EditExistingDetails') }}
         </button>
       </Alert>
       <Alert v-if="panelError" severity="danger">{{ panelError }}</Alert>
     </form>
     <template #footer>
-      <button type="button" class="btn-flat" @click="$emit('update:open', false)">
+      <button type="button" class="btn btn-outline" @click="$emit('update:open', false)">
         {{ tr('Cancel') }}
       </button>
       <button
         type="button"
-        class="btn"
+        class="btn fwcmp-primary"
         :disabled="saving || checkingWorkspace || datesWrong || !!existingDetails"
         @click="saveDetails"
       >{{ toWorkspace ? tr('PlatformLinkCreate') : tr('SaveDetails') }}</button>
@@ -376,8 +379,8 @@ export default defineComponent({
           this.goals = goals;
         }).catch(() => undefined);
       }
-      // only "New campaign" goes to the workspace (Peter, 2026-11-26); "Add details" of a value
-      // Matomo counts or links already stays in this Matomo (UI review F1)
+      // only "New campaign" goes to the workspace; "Add details" of a value
+      // Matomo counts or links already stays in this Matomo
       if (row === null) {
         this.checkWorkspace();
       }
@@ -443,7 +446,7 @@ export default defineComponent({
           .then((campaign) => ({ campaign, existed: false }));
       } else if (this.toWorkspace) {
         // first in the workspace, then the details here under the value the workspace gave it;
-        // after a half-finished save only the details are tried again (UI review W1)
+        // after a half-finished save only the details are tried again
         const value = this.form.campaign.trim();
         const created = this.createdParameter
           ? Promise.resolve(this.createdParameter)

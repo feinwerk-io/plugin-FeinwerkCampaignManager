@@ -24,7 +24,7 @@ use Piwik\Tests\Framework\Mock\FakeAccess;
 use Piwik\Tests\Framework\TestCase\IntegrationTestCase;
 
 /**
- * Editing saved links by status (decision 6): a draft changes freely; a live link (marked live, start date reached, or
+ * Editing saved links by status: a draft changes freely; a live link (marked live, start date reached, or
  * its first visit counted) keeps target and campaign values, only note and dates change. First visits on the tracked
  * visits of LinkTrafficFixture (see its hand count), today fixed at its TODAY.
  *

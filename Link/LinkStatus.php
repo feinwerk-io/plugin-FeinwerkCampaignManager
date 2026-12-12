@@ -10,7 +10,7 @@
 namespace Piwik\Plugins\FeinwerkCampaignManager\Link;
 
 /**
- * The status of a saved link, as on the Feinwerk Campaigns platform (decision 6 of 2026-11-23): a draft can change
+ * The status of a saved link, as on the Feinwerk Campaigns platform: a draft can change
  * freely; a live link keeps its target and campaign values, so its numbers stay together. Live once marked live, once
  * its start date is reached, or at the latest with its first visit. Ended: live and its end date passed. Days are
  * YYYY-MM-DD in the website's time zone.

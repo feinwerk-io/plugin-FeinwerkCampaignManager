@@ -13,7 +13,7 @@ use PHPUnit\Framework\TestCase;
 use Piwik\Plugins\FeinwerkCampaignManager\ConnectorInstaller\ConnectorInstaller;
 
 /**
- * The Feinwerk Connector installer (Peter, 2026-11-19): one entry for super users while the connector is not active,
+ * The Feinwerk Connector installer: one entry for super users while the connector is not active,
  * one click through Matomo's own Marketplace installer, instructions where Matomo cannot install by itself.
  */
 class ConnectorInstallerTest extends TestCase

@@ -20,10 +20,9 @@ use Piwik\Site;
 use Piwik\Translation\Translator;
 
 /**
- * The Feinwerk promotion kit (docs/promo-kit.md, house rule docs/promotions.md): the messages, their conditions and
- * off switches, and the tip line under the plugin's own report. The free placements (admin home banner, context boxes
- * on Matomo's reports) are not part of this plugin (Peter decides its places per plugin). Everything is shown only to users with admin
- * access to at least one website and to super users, in Matomo's HTML interface only (not in Widgetize embeds, API
+ * The Feinwerk promotion kit: the messages, their conditions and off switches, and the tip line under the plugin's own
+ * report. The free placements (admin home banner, context boxes on Matomo's reports) are not part of this plugin.
+ * Everything is shown only to users with admin access to at least one website and to super users, in Matomo's HTML interface only (not in Widgetize embeds, API
  * output, exports or email reports), never for a product that is already installed, and not at all when one of the off
  * switches says so (enabledBy()). Nothing is loaded from outside.
  *
@@ -45,7 +44,7 @@ final class PromoLine
      * message id => what it says and where it leads. product: technical name of an advertised plugin (shown only while
      * it is not installed), null for a website. urls: landing page per language, en is the fallback. placement: where a
      * free plugin of the kit shows it besides the tip line (not used here). ecommerce: only for websites with
-     * ecommerce. Copy approved by Peter on 2026-11-10.
+     * ecommerce.
      */
     public const MESSAGES = [
         'campaigns' => [
@@ -81,14 +80,13 @@ final class PromoLine
             'placement' => 'ecommerce',
             'ecommerce' => true,
         ],
-        // the Feinwerk Marketplace Connector from the Matomo Marketplace (Peter, 2026-11-11, copy approved 2026-11-12,
-        // started 2026-11-16, docs/promotions.md "Planned message connector"): tip line only, about every second time
+        // the Feinwerk Marketplace Connector from the Matomo Marketplace: tip line only, about every second time
         // (choose()), its link depends on the user (connectorUrl()), so it has no fixed urls
         'connector' => [
             'title' => 'FeinwerkCampaignManager_PromoConnectorTitle',
             'text' => 'FeinwerkCampaignManager_PromoConnectorText',
             'link' => 'FeinwerkCampaignManager_PromoConnectorLink',
-            // on a line too narrow for the full link (Peter, 2026-11-25: "Kurzer Linktext")
+            // on a line too narrow for the full link
             'linkShort' => 'FeinwerkCampaignManager_PromoConnectorLinkShort',
             'urls' => [],
             'product' => 'FeinwerkMarketplaceConnector',
@@ -110,8 +108,7 @@ final class PromoLine
     ];
 
     /**
-     * Demo mode for Feinwerk's test instances (Peter, 2026-11-16: "kannst du einen demo modus einführen, damit stats6
-     * auch wieder die werbung zeigt?", docs/promotions.md "Demo mode for test instances"): `promotions_demo = 1` in
+     * Demo mode for Feinwerk's test instances: `promotions_demo = 1` in
      * [FeinwerkMarketplaceConnector] of config.ini.php, also without the connector. Every off switch still wins and the
      * audience stays admins and super users; demo only lifts the conditions (installed products, build floors) and
      * keeps a hidden notice away for the browser session instead of 30 days.
@@ -124,11 +121,17 @@ final class PromoLine
     /** the message for the Feinwerk Marketplace Connector (shown about every second time while it is not installed) */
     public const CONNECTOR_MESSAGE = 'connector';
 
-    /** paid plugins prefer this message for their tip line (docs/promotions.md); free plugins rotate (null) */
+    /** the message the tip line prefers (paid plugins: campaigns); null = no preference, the messages rotate */
     public const PREFERRED = null;
 
     /**
-     * The off switches, in this order (docs/promo-kit.md, "Off switches"): promotions = 0 in the plugin's own config
+     * true in paid plugins: when PREFERRED is not a candidate, no tip line at all. false in free plugins: the other
+     * messages rotate then.
+     */
+    public const PREFERRED_ONLY = false;
+
+    /**
+     * The off switches, in this order: promotions = 0 in the plugin's own config
      * section, promotions = 0 in [FeinwerkMarketplaceConnector] (all Feinwerk plugins, read even without the
      * connector), then the connector's setting in Matomo's UI. A failing connector switch counts as on.
      *
@@ -195,8 +198,7 @@ final class PromoLine
     }
 
     /**
-     * Whether this Matomo runs inside WordPress (Matomo for WordPress: the WordPress constant ABSPATH plus the Matomo
-     * plugin's matomo_add_plugin(), as in PluginLead's test report of 2026-11-17).
+     * Whether this Matomo runs inside WordPress.
      */
     public static function isWordPressBy(bool $hasAbsPath, bool $hasMatomoAddPlugin): bool
     {
@@ -282,7 +284,7 @@ final class PromoLine
         bool $demo = false,
         bool $wordpress = false
     ): array {
-        // Matomo for WordPress (Peter, 2026-11-17: "Dort nicht werben"): the connector can neither install nor update
+        // Matomo for WordPress: the connector can neither install nor update
         // there yet, so no connector message, in demo too
         $skip = $wordpress ? [self::CONNECTOR_MESSAGE] : [];
         if ($demo) {
@@ -307,19 +309,30 @@ final class PromoLine
 
     /**
      * The preferred message when there is one and it is a candidate, otherwise one per day in turn; null when none is
-     * left.
+     * left, and null when the preferred message is not a candidate and only it may show (paid plugins). Pure.
      *
      * @param string[] $candidates
+     * @param string|null $preferred     the plugin's preferred message (default PREFERRED)
+     * @param bool        $preferredOnly no other message instead of it (default PREFERRED_ONLY)
      */
-    public static function choose(array $candidates, int $day): ?string
-    {
+    public static function choose(
+        array $candidates,
+        int $day,
+        ?string $preferred = self::PREFERRED,
+        bool $preferredOnly = self::PREFERRED_ONLY
+    ): ?string {
         if ($candidates === []) {
             return null;
         }
-        if (self::PREFERRED !== null && in_array(self::PREFERRED, $candidates, true)) {
-            return self::PREFERRED;
+        if ($preferred !== null) {
+            if (in_array($preferred, $candidates, true)) {
+                return $preferred;
+            }
+            if ($preferredOnly) {
+                return null;
+            }
         }
-        // the connector message about every second time (Peter: "vermehrt"), the others in turn on the other days
+        // the connector message about every second time, the others in turn on the other days
         if (in_array(self::CONNECTOR_MESSAGE, $candidates, true)) {
             $others = array_values(array_diff($candidates, [self::CONNECTOR_MESSAGE]));
             if ($day % 2 === 0 || $others === []) {
@@ -333,7 +346,7 @@ final class PromoLine
     }
 
     /**
-     * Where the connector message leads (connector session, checked on Matomo 5.14.2 and 6.0.0-rc1):
+     * Where the connector message leads (checked on Matomo 5.14.2 and 6.0.0-rc1):
      * - a super user whose Matomo may install from its Marketplace: the connector's page there, inside Matomo (no
      *   campaign parameters; the popover hash works from Matomo 5.0 to 6);
      * - an admin: the connector's page on plugins.matomo.org, with a note that the super user can install it.
@@ -343,7 +356,7 @@ final class PromoLine
      */
     public static function connectorUrl(bool $isSuperUser, bool $marketplaceUsable, bool $installerOffered = false): array
     {
-        // where this plugin's installer page is offered, the tip leads there (Peter, 2026-11-23: "Auf den Installer")
+        // where this plugin's installer page is offered, the tip leads there
         if ($isSuperUser && $installerOffered) {
             return [ConnectorInstaller::PAGE_URL, false];
         }
@@ -355,7 +368,7 @@ final class PromoLine
     }
 
     /**
-     * Whether this Matomo lets a super user install from its Marketplace (kit PFR 0bbee14): Marketplace on, internet
+     * Whether this Matomo lets a super user install from its Marketplace: Marketplace on, internet
      * features on, plugin administration on and automatic updates possible (all four exist at Matomo 5.0). False on any
      * doubt.
      */
@@ -490,9 +503,8 @@ final class PromoLine
 
     /**
      * The tip line for one user and website, null when none is left. Pure, so current()'s decisions are tested:
-     * - Matomo for WordPress: no connector message (Peter, 2026-11-17, "Dort nicht werben");
-     * - a super user whose Matomo cannot install from its Marketplace gets no connector message either (Peter,
-     *   2026-11-17, "Dann keine Nachricht": a ZIP download would promise what the instance cannot do);
+     * - Matomo for WordPress: no connector message;
+     * - a super user whose Matomo cannot install from its Marketplace gets no connector message either;
      * - an admin gets the note who can install it.
      *
      * @param array{day: int, ecommerce: bool, demo: bool, wordpress: bool, superUser: bool, marketplace: bool} $env
@@ -502,7 +514,7 @@ final class PromoLine
     public static function lineFor(array $env, callable $isInstalled, callable $translate, string $language): ?array
     {
         $candidates = self::candidates($isInstalled, $env['ecommerce'], $env['demo'], $env['wordpress']);
-        // Campaign Manager's own change to the kit (decision 8 of 2026-11-23): once this Matomo is connected to the
+        // Campaign Manager's own change to the kit: once this Matomo is connected to the
         // Feinwerk Campaigns platform, no line advertises the platform
         if (!empty($env['connected'])) {
             $candidates = array_values(array_diff($candidates, [self::CAMPAIGNS_MESSAGE]));

@@ -13,7 +13,7 @@ use PHPUnit\Framework\TestCase;
 use Piwik\Plugins\FeinwerkCampaignManager\Widgets\WidgetProps;
 
 /**
- * The tip line prop of the pages (docs/promotions.md): nothing in embeds, and a failing promotion empties only its own
+ * The tip line prop of the pages: nothing in embeds, and a failing promotion empties only its own
  * prop instead of breaking the page.
  */
 class WidgetPropsTest extends TestCase

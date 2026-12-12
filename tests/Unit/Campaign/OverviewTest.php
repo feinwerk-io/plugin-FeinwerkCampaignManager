@@ -185,7 +185,7 @@ class OverviewTest extends TestCase
         $this->assertSame(['herbst' => self::n(5, 1, 10.0, [1 => ['conversions' => 1, 'revenue' => 10.0]])], $numbers->all());
     }
 
-    /** while connected the workspace campaigns of the site's website join the overview (Peter, 2026-11-26: "Q2 ja") */
+    /** while connected the workspace campaigns of the site's website join the overview */
     public function test_build_takesTheWorkspaceCampaigns(): void
     {
         $ws = static fn(string $name, string $status, ?string $start = null, ?string $end = null): array => [

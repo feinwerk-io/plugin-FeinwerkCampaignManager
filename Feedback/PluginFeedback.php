@@ -17,7 +17,7 @@ use Psr\Log\LoggerInterface;
 
 /**
  * Feedback thumbs (one question at the end of the link builder and of the list of saved links) and the support link next to them, the server side of the Feinwerk
- * feedback kit (docs/feedback-kit.md). The vote goes from the Matomo server to Feinwerk's store
+ * feedback kit. The vote goes from the Matomo server to Feinwerk's store
  * (POST /api/v1/feedback): plugin, versions, question, vote, browser family and UI language, nothing about the user or
  * the website. config.ini [FeinwerkCampaignManager] feedback = 0 switches it off.
  */
@@ -87,7 +87,7 @@ class PluginFeedback
         $this->transport = $transport ?? [Http::class, 'sendHttpRequestBy'];
     }
 
-    /** @return array<string, ?string> the request body of the store contract (unknown browser or language: null) */
+    /** @return array<string, ?string> the request body the store expects (unknown browser or language: null) */
     public static function payload(string $topic, string $vote, string $pluginVersion, string $matomoVersion, string $userAgent, string $language): array
     {
         if (!in_array($topic, self::TOPICS, true)) {

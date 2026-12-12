@@ -10,7 +10,7 @@
 namespace Piwik\Plugins\FeinwerkCampaignManager\Platform;
 
 /**
- * Reads one platform answer (status, headers, body) into data or a PlatformError (contract §3). Pure.
+ * Reads one platform answer (status, headers, body) into data or a PlatformError. Pure.
  */
 final class Answer
 {

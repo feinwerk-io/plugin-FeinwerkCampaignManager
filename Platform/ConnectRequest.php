@@ -10,7 +10,7 @@
 namespace Piwik\Plugins\FeinwerkCampaignManager\Platform;
 
 /**
- * The fields of the connect start (contract §1.1 with §11): the auto-submitted POST to the platform's /connect/matomo.
+ * The fields of the connect start: the auto-submitted POST to the platform's /connect/matomo.
  * Pure: the Matomo URL, the person and the websites come in, the form fields go out. No Matomo code.
  */
 final class ConnectRequest
@@ -22,7 +22,7 @@ final class ConnectRequest
     public const MAX_PREFILL_BYTES = 262144;
 
     /**
-     * The Matomo base URL as the contract wants it: http or https, lower-case host, no trailing slash, no query, no
+     * The Matomo base URL as the platform wants it: http or https, lower-case host, no trailing slash, no query, no
      * fragment, no index.php. Null for anything else.
      */
     public static function normaliseMatomoUrl(string $url): ?string
@@ -50,7 +50,7 @@ final class ConnectRequest
         return $scheme . '://' . $host . $port . $path;
     }
 
-    /** the exact return address (contract §11, §12), built from the normalised Matomo URL */
+    /** the exact return address, built from the normalised Matomo URL */
     public static function redirectUri(string $matomoUrl): string
     {
         return $matomoUrl . self::RETURN_QUERY;

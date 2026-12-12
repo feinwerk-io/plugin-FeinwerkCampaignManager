@@ -13,7 +13,11 @@
     <ActivityIndicator :loading="loading" />
     <Alert v-if="error" severity="danger">
       {{ error }}
-      <button type="button" class="btn-flat fwcmp-retry" @click="load">{{ tr('Retry') }}</button>
+      <button
+        type="button"
+        class="btn btn-outline fwcmp-retry"
+        @click="load"
+      >{{ tr('Retry') }}</button>
     </Alert>
 
     <template v-if="issues">
@@ -40,7 +44,7 @@
           {{ tr('VariantsTitle') }} ({{ issues.counts.variants }})
         </h3>
         <div class="fwcmp-hint fwcmp-quality__intro">{{ tr('VariantsIntro') }}</div>
-        <!-- at the moment of need, once and dismissible: promotion, so admins only (block G3) -->
+        <!-- at the moment of need, once and dismissible: promotion, so admins only -->
         <div
           v-if="issues.variants.length && promoteUrl && !hintHidden"
           class="fwcmp-notice fwcmp-quality__hint"
@@ -76,7 +80,7 @@
                 </span>
               </li>
             </ul>
-            <!-- why this spelling (R50 D3) -->
+            <!-- why this spelling -->
             <div class="fwcmp-hint fwcmp-variants__why">{{ whyRecommended(group) }}</div>
             <div class="fwcmp-card__actions">
               <button
@@ -99,7 +103,7 @@
         <div v-if="!unexplainedRows.length" class="fwcmp-quality__none">
           {{ tr('UnexplainedNone') }}
         </div>
-        <!-- values of a variant group stand in their group above, not again here (R50 D3) -->
+        <!-- values of a variant group stand in their group above, not again here -->
         <ul v-else class="fwcmp-cards">
           <li v-for="row in unexplainedRows" :key="row.value" class="fwcmp-card">
             <div class="fwcmp-card__head">
@@ -282,7 +286,7 @@ export default defineComponent({
   methods: {
     /** the rule of getQualityIssues: most saved links, then most visits */
     whyRecommended(group: QualityIssues['variants'][number]): string {
-      // every value with its own saved links: maybe distinct campaigns, none recommended (F3)
+      // every value with its own saved links: maybe distinct campaigns, none recommended
       if (group.maybeDistinct) {
         return this.tr('VariantsMaybeDistinct');
       }

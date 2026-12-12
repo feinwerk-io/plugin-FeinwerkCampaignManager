@@ -15,7 +15,7 @@ namespace Piwik\Plugins\FeinwerkCampaignManager\Platform;
  * state: the last known answer of the platform: trial, active, expired (trial ended unpurchased: reads only), lost
  * (token revoked or unknown, or the approving person lost access: connect again), blocked (organisation blocked),
  * unknown (connected, no /status answer yet). Platform features work only in trial and active; otherwise the plugin
- * falls back to its standalone mode and keeps its local data (design section 6).
+ * falls back to its standalone mode and keeps its local data.
  */
 final class ConnectionState
 {
@@ -80,7 +80,7 @@ final class ConnectionState
         return in_array($this->state, self::WORKING, true);
     }
 
-    /** the state from a /status answer (contract §4): trial, active or expired */
+    /** the state from a /status answer: trial, active or expired */
     public static function fromStatus(array $status): string
     {
         $state = $status['state'] ?? '';

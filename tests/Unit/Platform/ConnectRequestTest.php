@@ -13,7 +13,7 @@ use PHPUnit\Framework\TestCase;
 use Piwik\Plugins\FeinwerkCampaignManager\Platform\ConnectRequest;
 use Piwik\Plugins\FeinwerkCampaignManager\Platform\Pkce;
 
-/** The connect start of the contract (§1.1 with §11 and §12): exact return address, PKCE, prefill limits */
+/** The connect start: exact return address, PKCE, prefill limits */
 class ConnectRequestTest extends TestCase
 {
     public function test_theMatomoUrlIsNormalised(): void

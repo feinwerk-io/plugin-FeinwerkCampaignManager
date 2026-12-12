@@ -14,7 +14,11 @@
     <ActivityIndicator :loading="loading" />
     <Alert v-if="error" severity="danger">
       {{ error }}
-      <button type="button" class="btn-flat fwcmp-retry" @click="load">{{ tr('Retry') }}</button>
+      <button
+        type="button"
+        class="btn btn-outline fwcmp-retry"
+        @click="load"
+      >{{ tr('Retry') }}</button>
     </Alert>
 
     <!-- the table of all campaigns -->
@@ -22,7 +26,7 @@
       <div class="fwcmp-hint fwcmp-pages__scope">{{ scopeText }}</div>
       <div v-if="!rows.length" class="fwcmp-empty">{{ tr('NoCampaignsTable') }}</div>
       <!-- planned campaigns first; values only Matomo counted folded at the end, as in the overview
-           (R50 D2); sortable columns; a column every row leaves empty is not shown -->
+          ; sortable columns; a column every row leaves empty is not shown -->
       <template v-for="group in tableGroups" :key="group.key">
         <h3 v-if="group.key === 'report'" class="fwcmp-step__title fwcmp-pages__group">
           <button
@@ -115,10 +119,10 @@
       <!-- Matomo styles nav links for its menu: the colour is set in campaigns.less -->
       <a :href="pageUrl('')">{{ tr('AllCampaigns') }}</a>
       <span aria-hidden="true"> › </span>
-      <span>{{ results ? label(results.campaign) : campaign }}</span>
+      <span>{{ campaign }}</span>
     </nav>
     <template v-if="campaign && results">
-      <!-- the heading is the breadcrumb: no second title (R50 D1) -->
+      <!-- the heading is the breadcrumb: no second title -->
       <div class="fwcmp-campaign__head">
         <h3 class="fwcmp-campaign__name">
           <a class="fwcmp-campaign__back" :href="pageUrl('')">{{ tr('AllCampaigns') }}</a>
@@ -129,7 +133,7 @@
           v-if="results.campaign.name"
           class="fwcmp-card__value"
         >{{ results.campaign.campaign }}</code>
-        <!-- a campaign of the connected workspace: open it there (UI review R52 W8) -->
+        <!-- a campaign of the connected workspace: open it there -->
         <a
           v-if="results.campaign.platform && results.campaign.platform.appUrl"
           class="fwcmp-applink"
@@ -140,7 +144,7 @@
           :aria-label="tr('PlatformOpenCampaignOf', label(results.campaign))"
         >Feinwerk Campaigns<span class="icon-outlink" aria-hidden="true" /></a>
         <span class="fwcmp-badge">{{ tr(statusKey(results.campaign)) }}</span>
-        <!-- not live in the workspace yet: started there, with its checklist (decision b) -->
+        <!-- not live in the workspace yet: started there, with its checklist -->
         <a
           v-if="startUrl(results.campaign)"
           class="fwcmp-applink fwcmp-startlink"
@@ -153,7 +157,7 @@
           {{ periodText(results.campaign) }}<template v-if="dayOf">, {{ dayOf }}</template>
         </span>
       </div>
-      <!-- the campaign's own days at a glance, above the tabs (R50 D1) -->
+      <!-- the campaign's own days at a glance, above the tabs -->
       <dl class="fwcmp-campaign__kpis">
         <div>
           <dt>{{ tr('Visits') }}</dt>
@@ -169,12 +173,12 @@
         </div>
       </dl>
       <div class="fwcmp-hint fwcmp-campaign__window">{{ windowText }}</div>
-      <!-- one primary action, the rest in a menu (R50 D1) -->
+      <!-- one primary action, the rest in a menu -->
       <div ref="actions" class="fwcmp-campaign__actions">
         <button
           v-if="canWrite"
           type="button"
-          class="btn"
+          class="btn fwcmp-primary"
           @click="openBuilder(results.campaign.campaign)"
         >{{ tr('NewLink') }}</button>
         <ActionMenu
@@ -259,7 +263,7 @@
                 <tr v-for="item in results.links" :key="item.link.idLink">
                   <td :data-label="tr('Channel')">
                     {{ channel(item.link) }}
-                    <!-- a link made in Feinwerk Campaigns: its short link (R51 W1) -->
+                    <!-- a link made in Feinwerk Campaigns: its short link -->
                     <code
                       v-if="item.link.platform && item.link.platform.shortUrl"
                       class="fwcmp-shortpill"
@@ -383,7 +387,7 @@
                   </td>
                   <td :data-label="tr('LastVisit')">
                     <template v-if="item.lastVisitDay">{{ day(item.lastVisitDay) }}</template>
-                    <!-- an empty cell says why (R50 W6) -->
+                    <!-- an empty cell says why -->
                     <span v-else class="fwcmp-table__note">{{ tr('NoVisitYet') }}</span>
                   </td>
                 </tr>
@@ -401,7 +405,7 @@
         aria-labelledby="fwcmp-tab-result"
         class="fwcmp-tabpanel"
       >
-        <!-- with a goal the verdict leads; without one a quiet hint (R50 W5);
+        <!-- with a goal the verdict leads; without one a quiet hint;
              the numbers stand above the tabs -->
         <template v-if="results.campaign.goal">
           <h4 class="fwcmp-campaign__verdict">{{ verdict }}</h4>
@@ -449,17 +453,23 @@
           <button
             ref="printButton"
             type="button"
-            class="btn"
+            class="btn fwcmp-primary"
             @click="print"
           >{{ tr('PrintOrPdf') }}</button>
-          <button type="button" class="btn-flat" @click="closeSummary">{{ tr('Close') }}</button>
+          <button
+            type="button"
+            class="btn btn-outline"
+            @click="closeSummary"
+          >{{ tr('Close') }}</button>
         </div>
         <div class="fwcmp-summary__kicker">
           {{ tr('SummaryTitle', periodText(results.campaign)) }}<template
             v-if="siteName"
           >, {{ siteName }}</template>
         </div>
-        <h3 class="fwcmp-summary__title">{{ label(results.campaign) }}: {{ verdict }}</h3>
+        <h3 class="fwcmp-summary__title">
+          {{ tr('LabelValue', label(results.campaign), verdict) }}
+        </h3>
         <div class="fwcmp-summary__lead">{{ summaryLead }}</div>
         <dl class="fwcmp-quality__tiles">
           <div class="fwcmp-quality__tile">
@@ -648,7 +658,7 @@ export default defineComponent({
     },
   },
   computed: {
-    /** columns every row would leave empty are not shown (R51 W10) */
+    /** columns every row would leave empty are not shown */
     show(): { period: boolean, goal: boolean, links: boolean } {
       const rows = this.rows || [];
       return {
@@ -672,7 +682,7 @@ export default defineComponent({
       return all.filter((c) => c[3])
         .map(([key, label, num]) => ({ key, label: this.tr(label), num }));
     },
-    /** planned campaigns, then the folded values only Matomo counted, each sorted (R50 D2) */
+    /** planned campaigns, then the folded values only Matomo counted, each sorted */
     tableGroups(): { key: string, rows: CampaignRow[] }[] {
       const rows = [...(this.rows || [])];
       if (this.sortKey) {
@@ -702,7 +712,7 @@ export default defineComponent({
         { key: 'report', rows: rows.filter((r) => r.source === 'report') },
       ].filter((g) => g.rows.length > 0);
     },
-    /** the campaign page's further actions (R50 D1) */
+    /** the campaign page's further actions */
     menuItems(): ActionMenuItem[] {
       if (!this.results) {
         return [];
@@ -811,7 +821,7 @@ export default defineComponent({
         return this.tr('GoalMetric_none');
       }
       const target = goal.metric === 'revenue' ? this.money(goal.target) : this.number(goal.target);
-      return `${this.tr(`GoalMetric_${goal.metric}`)}: ${target}`;
+      return this.tr('LabelValue', this.tr(`GoalMetric_${goal.metric}`), target);
     },
     goalText(): string {
       const c = this.results ? this.results.campaign : null;
@@ -900,7 +910,7 @@ export default defineComponent({
         }, 2000);
       }).catch(() => undefined);
     },
-    ariaSort(key: string): string | undefined {
+    ariaSort(key: string): 'ascending' | 'descending' | undefined {
       if (this.sortKey !== key) {
         return undefined;
       }
@@ -998,7 +1008,7 @@ export default defineComponent({
         return this.tr('FromTo', this.day(row.startDate), this.day(row.endDate));
       }
       if (row.startDate) {
-        // a start still to come reads "from", not "since" (UI review R52 W7)
+        // a start still to come reads "from", not "since"
         return this.tr(row.phase === 'preparing' ? 'StartsOn' : 'Since', this.day(row.startDate));
       }
       if (row.endDate) {

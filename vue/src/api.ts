@@ -47,6 +47,24 @@ export interface Template {
   source: string;
   medium: string;
   sources: string[];
+  /** shipped: can be hidden, not deleted */
+  builtIn?: boolean;
+  hidden?: boolean;
+  /** a shipped template whose name or values differ from the shipped ones */
+  changed?: boolean;
+  /** connected: a channel card or an ad network of the workspace; local templates have none */
+  kind?: 'channel' | 'network';
+  /** an ad network's content and term values, set with the tile */
+  content?: string;
+  term?: string;
+}
+
+/** what an admin edits of a template */
+export interface TemplateInput {
+  label: string;
+  source: string;
+  medium: string;
+  sources: string[];
 }
 
 export interface Preview {
@@ -143,8 +161,88 @@ export function fetchParameterSets(idSite: number): Promise<ParameterSets> {
   return AjaxHelper.fetch({ method: `${MODULE}.getParameterSets`, idSite }, QUIET);
 }
 
-export function fetchTemplates(idSite: number): Promise<Template[]> {
-  return AjaxHelper.fetch({ method: `${MODULE}.getTemplates`, idSite, ...ALL_ROWS }, QUIET);
+/** values that passed through a PHP array key may arrive as numbers: they are text here */
+function templateText(t: Template): Template {
+  return {
+    ...t,
+    label: `${t.label}`,
+    source: `${t.source}`,
+    medium: `${t.medium}`,
+    sources: (t.sources || []).map((v) => `${v}`),
+  };
+}
+
+export function fetchTemplates(idSite: number, includeHidden = false): Promise<Template[]> {
+  return AjaxHelper.fetch<Template[]>({
+    method: `${MODULE}.getTemplates`, idSite, includeHidden: includeHidden ? 1 : 0, ...ALL_ROWS,
+  }, QUIET).then((rows) => (rows || []).map(templateText));
+}
+
+/** a value left out is not sent: the API keeps it */
+function templateParams(t: Partial<TemplateInput>): Record<string, string> {
+  const params: Record<string, string> = {};
+  (['label', 'source', 'medium'] as const).forEach((key) => {
+    const value = t[key];
+    if (value !== undefined) {
+      params[key] = value;
+    }
+  });
+  if (t.sources) {
+    params.sources = t.sources.join(',');
+  }
+  return params;
+}
+
+function templatesOf(answer: { templates: Template[] }): Template[] {
+  return (answer.templates || []).map(templateText);
+}
+
+export function addTemplate(idSite: number, t: TemplateInput): Promise<Template[]> {
+  return AjaxHelper.post<{ templates: Template[] }>(
+    { method: `${MODULE}.addTemplate`, idSite },
+    templateParams(t),
+    QUIET,
+  ).then(templatesOf);
+}
+
+export function updateTemplate(
+  idSite: number,
+  key: string,
+  t: Partial<TemplateInput>,
+): Promise<Template[]> {
+  return AjaxHelper.post<{ templates: Template[] }>(
+    { method: `${MODULE}.updateTemplate`, idSite },
+    { key, ...templateParams(t) },
+    QUIET,
+  ).then(templatesOf);
+}
+
+export function setTemplateHidden(
+  idSite: number,
+  key: string,
+  hidden: boolean,
+): Promise<Template[]> {
+  return AjaxHelper.post<{ templates: Template[] }>(
+    { method: `${MODULE}.updateTemplate`, idSite },
+    { key, hidden: hidden ? 1 : 0 },
+    QUIET,
+  ).then(templatesOf);
+}
+
+export function deleteTemplate(idSite: number, key: string): Promise<Template[]> {
+  return AjaxHelper.post<{ templates: Template[] }>(
+    { method: `${MODULE}.deleteTemplate`, idSite },
+    { key },
+    QUIET,
+  ).then(templatesOf);
+}
+
+export function resetTemplates(idSite: number): Promise<Template[]> {
+  return AjaxHelper.post<{ templates: Template[] }>(
+    { method: `${MODULE}.resetTemplates`, idSite },
+    {},
+    QUIET,
+  ).then(templatesOf);
 }
 
 export function fetchSuggestions(idSite: number, field: FieldKey): Promise<Suggestion[]> {
@@ -529,13 +627,29 @@ export interface PlatformField {
   values: { value: string; label: string }[];
 }
 
+/** a channel card of the workspace: source null where the person picks one of its platforms */
+export interface PlatformChannel {
+  key: string;
+  label: string;
+  source: string | null;
+  medium: string;
+  platforms?: { source: string; label: string }[];
+}
+
+/** an ad network of the workspace with the values its links carry (some are ad placeholders) */
+export interface PlatformNetwork {
+  key: string;
+  label: string;
+  values: Record<string, string>;
+}
+
 export interface PlatformConvention {
   website: { id: string; name: string; url: string; match: string };
   convention: {
     parameters: { style: string; names: Record<string, string> };
     fields: PlatformField[];
-    channels: { key: string; label: string; source: string | null; medium: string }[];
-    networks: { key: string; label: string; values: Record<string, string> }[];
+    channels: PlatformChannel[];
+    networks: PlatformNetwork[];
   };
 }
 

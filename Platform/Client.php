@@ -12,7 +12,7 @@ namespace Piwik\Plugins\FeinwerkCampaignManager\Platform;
 use Piwik\SettingsPiwik;
 
 /**
- * The platform's plugin API, phase 1 (contract /root/fw-handoffs/campaigns-plugin-api-v1-contract.md §2 to §4). Every
+ * The platform's plugin API for Matomo (status, convention, websites, campaigns, links, QR codes). Every
  * call goes through Transport, server side; the token never leaves this class towards the browser. Each method answers
  * the decoded JSON or throws PlatformError.
  */
@@ -23,7 +23,7 @@ class Client
     }
 
     /**
-     * Exchanges the connect code for the connection's token (contract §2).
+     * Exchanges the connect code for the connection's token.
      *
      * @return array{access_token: string, workspace: array{id: string, name: string}, connection_id: string}
      */
@@ -47,26 +47,26 @@ class Client
         ];
     }
 
-    /** the connection's state, workspace, person, trial and links (contract §4 GET /status) */
+    /** the connection's state, workspace, person, trial and links (GET /status) */
     public function status(string $token, string $lang): array
     {
         return $this->call('GET', 'status', $token, $lang);
     }
 
-    /** the workspace's websites with the Matomo site id they read from (contract §4 GET /websites) */
+    /** the workspace's websites with the Matomo site id they read from (GET /websites) */
     public function websites(string $token, string $lang): array
     {
         return $this->call('GET', 'websites', $token, $lang);
     }
 
-    /** the workspace's naming convention: parameter names, fields with value lists, channels, ad networks (§4) */
+    /** the workspace's naming convention: parameter names, fields with value lists, channels, ad networks */
     public function convention(string $token, string $lang): array
     {
         return $this->call('GET', 'convention', $token, $lang);
     }
 
     /**
-     * The workspace's campaigns (§4 with §10: q searches name and parameter; archived ones only with status=archived).
+     * The workspace's campaigns (q searches name and parameter; archived ones only with status=archived).
      *
      * @return array{data: list<array>, next_cursor: ?string}
      */
@@ -79,7 +79,7 @@ class Client
         string $cursor = '',
         string $websiteId = ''
     ): array {
-        // website_id (contract §14): campaigns linked to that workspace website; an unknown id matches nothing
+        // website_id: campaigns linked to that workspace website; an unknown id matches nothing
         $params = array_filter(
             ['q' => $query, 'status' => $status, 'limit' => (string) $limit, 'cursor' => $cursor, 'website_id' => $websiteId],
             static fn($v) => $v !== ''
@@ -87,26 +87,26 @@ class Client
         return $this->call('GET', 'campaigns?' . http_build_query($params, '', '&', PHP_QUERY_RFC3986), $token, $lang);
     }
 
-    /** creates a campaign draft (§4 POST /campaigns), the same parameter twice returns the existing one */
+    /** creates a campaign draft (POST /campaigns), the same parameter twice returns the existing one */
     public function createCampaign(string $token, string $lang, array $body, string $idempotencyKey): array
     {
         return $this->call('POST', 'campaigns', $token, $lang, $body, $idempotencyKey);
     }
 
-    /** builds and checks a link without saving it (§4 POST /links/preview) */
+    /** builds and checks a link without saving it (POST /links/preview) */
     public function previewLink(string $token, string $lang, array $body): array
     {
         return $this->call('POST', 'links/preview', $token, $lang, $body);
     }
 
-    /** creates a link, with short link and dynamic QR code when asked (§4 POST /links); the same link twice: existed */
+    /** creates a link, with short link and dynamic QR code when asked (POST /links); the same link twice: existed */
     public function createLink(string $token, string $lang, array $body, string $idempotencyKey): array
     {
         return $this->call('POST', 'links', $token, $lang, $body, $idempotencyKey);
     }
 
     /**
-     * The QR code file of a link with a dynamic QR code (§4 GET /links/{id}/qr).
+     * The QR code file of a link with a dynamic QR code (GET /links/{id}/qr).
      *
      * @return array{body: string, contentType: string}
      */
@@ -131,7 +131,7 @@ class Client
         return ['body' => $result['body'], 'contentType' => $type];
     }
 
-    /** revokes the token on the platform (contract §4 DELETE /connection) */
+    /** revokes the token on the platform (DELETE /connection) */
     public function disconnect(string $token): void
     {
         $this->call('DELETE', 'connection', $token, 'en');

@@ -2,20 +2,19 @@
   Matomo - free/libre analytics platform
   @license https://www.gnu.org/licenses/gpl-3.0.html GPL v3 or later
 
-  Tip line of the Feinwerk promotion kit (PageFilterReport docs/promo-kit.md, footer
-  variant A): one sentence, its link and the hide control, in the kit's markup and
+  Tip line of the Feinwerk promotion kit: one sentence, its link and the hide control, in the
+  kit's markup and
   classes. The shared javascripts/promo.js (loaded by Matomo's asset manager) finds it
   through its MutationObserver, applies the 30-day hiding and the one-notice-per-page
   rule and only then shows it (data-fwpromo-ready). The message comes from
   Promo\PromoLine::current() as a widget prop: null for users without admin access, in
   embeds and when promotions are switched off. The line starts with the Feinwerk Plugins
-  logo of the kit's templates/_feinwerkLogo.twig (kit 2c5b91f; Peter, 2026-11-17:
-  "feinwerk logo immer dabei"): inline SVG and text, nothing loaded, colours in
+  logo of the kit: inline SVG and text, nothing loaded, colours in
   stylesheets/feinwerklogo.css, only the round mark on a narrow line (promo.css, promo.js).
-  Kit f7a8448 (promo.js 6; Peter, 2026-11-25: "Kurzer Linktext"): a link with a short form holds
+  A link with a short form holds
   .fwpromo-line__link-full and .fwpromo-line__link-short, its title is the full text (plus the
-  note). The campaigns funnel of that kit is left out here: inside Campaign Manager the
-  campaigns tip stays the platform line (agreed with Page Filter Report, 2026-11-25).
+  note). The kit's campaigns funnel is left out here: inside Campaign Manager the
+  campaigns tip stays the platform line.
 -->
 <template>
   <div

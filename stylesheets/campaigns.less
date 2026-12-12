@@ -172,13 +172,14 @@ select.fwcmp-input option {
   text-align: left;
   cursor: pointer;
 
+  // the chosen one in the colour of the link type's chosen option (fwcmp-ui.css)
   &:hover {
-    border-color: var(--fwcmp-accent);
+    border-color: var(--fwcmp-ui-accent);
   }
 
   &[aria-pressed="true"] {
-    border-color: var(--fwcmp-accent);
-    box-shadow: inset 0 0 0 1px var(--fwcmp-accent);
+    border-color: var(--fwcmp-ui-accent);
+    box-shadow: inset 0 0 0 1px var(--fwcmp-ui-accent);
     background: var(--fwcmp-tint);
   }
 }
@@ -436,7 +437,7 @@ table.fwcmp-table th.fwcmp-table__actions {
   font-size: 11px;
 }
 
-// link status (decision 6): draft muted, live in the accent colour, ended muted again
+// link status: draft muted, live in the accent colour, ended muted again
 .fwcmp-badge.fwcmp-badge--live {
   border: 1px solid var(--fwcmp-accent);
   background: transparent;
@@ -501,6 +502,14 @@ table.fwcmp-table th.fwcmp-table__actions {
   margin: 8px 0;
   font-size: 13px;
   color: var(--fwcmp-text-light);
+}
+
+// on a phone the count stands above the two buttons, which stay side by side
+@media (max-width: 600px) {
+  .fwcmp-pager > span {
+    flex: 1 0 100%;
+    text-align: right;
+  }
 }
 
 .fwcmp-empty {
@@ -883,7 +892,7 @@ table.fwcmp-table th.fwcmp-table__actions {
 }
 
 // the list: left-aligned actions (Matomo's entityTable left-aligns every header), and below 1200 px one stacked block
-// per link instead of a table that scrolls sideways (UI review F1; 1200 since the results column, 2026-11-24)
+// per link instead of a table that scrolls sideways (1200 since the results column)
 .fwcmp-list table.fwcmp-table td.fwcmp-table__actions {
   text-align: left;
 }
@@ -976,13 +985,13 @@ table.fwcmp-table th.fwcmp-table__actions {
     margin-top: 6px;
   }
 
-  // two tiles a row on a phone (UI review W4)
+  // two tiles a row on a phone
   .fwcmp-tiles {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
-// links and buttons in the action rows line up (UI review W5)
+// links and buttons in the action rows line up
 .fwcmp-action {
   display: inline-flex;
   align-items: center;
@@ -1093,7 +1102,7 @@ table.fwcmp-table th.fwcmp-table__actions {
   border-style: dashed;
 }
 
-// "Als live markieren" asks first (Peter, 2026-11-25): one line with the question and the two buttons
+// "Als live markieren" asks first: one line with the question and the two buttons
 .fwcmp-confirm {
   display: flex;
   flex-wrap: wrap;
@@ -1261,7 +1270,7 @@ table.fwcmp-table th.fwcmp-table__actions {
 // the tables of All campaigns and the campaign page stack on narrow screens: one block per row, each value with its
 // column name (the header row is hidden there)
 // the campaign tables stack up to 900 px: below that their columns (with revenue and the short link) no longer fit
-// (UI review 2026-11-26 F2)
+//
 @media (max-width: 900px) {
   .fwcmp-pages table.fwcmp-table.entityTable,
   .fwcmp-pages table.fwcmp-table.entityTable tbody {
@@ -1404,8 +1413,13 @@ table.fwcmp-table th.fwcmp-table__actions {
 }
 
 .fwcmp-platformlink__matches .fwcmp-chip[aria-pressed="true"] {
-  border-color: var(--fwcmp-accent);
+  border-color: var(--fwcmp-ui-accent);
   font-weight: 600;
+}
+
+// the way out sits in the sentence, also on a line of its own
+.fwcmp-platformlink .fwcmp-hint .fwcmp-linkbutton {
+  margin: 0;
 }
 
 // the link type: the shared segmented switch; labels may wrap inside a segment at phone width
@@ -1450,7 +1464,7 @@ table.fwcmp-table th.fwcmp-table__actions {
   margin-left: 4px;
 }
 
-// long names are never cut without a way to read them (UI review F9): they wrap, on a phone two lines per campaign
+// long names are never cut without a way to read them: they wrap, on a phone two lines per campaign
 .fwcmp-platformlink__matches .fwcmp-chip {
   white-space: normal;
   overflow-wrap: anywhere;
@@ -1527,7 +1541,7 @@ table.fwcmp-table th.fwcmp-table__actions {
 }
 
 // filled buttons with long labels ("Mit Feinwerk Campaigns verbinden", "In Feinwerk Campaigns erstellen") wrap inside the
-// button at phone width instead of running out of it (UI review F4: Matomo 5 gives .btn a fixed height of 36px)
+// button at phone width instead of running out of it (Matomo 5 gives .btn a fixed height of 36px)
 .fwcmp-platform .btn,
 .fwcmp-builder .btn {
   height: auto;
@@ -1542,7 +1556,7 @@ table.fwcmp-table th.fwcmp-table__actions {
 }
 
 // a workspace campaign on a card and in the All campaigns table: a quiet link after the value that opens it in
-// Feinwerk Campaigns (Peter, 2026-11-26: "Q2 ja"; UI review D2), with Matomo's outlink icon
+// Feinwerk Campaigns, with Matomo's outlink icon
 .fwcmp-applink {
   margin-left: 6px;
   font-size: 12px;
@@ -1577,7 +1591,7 @@ table.fwcmp-table th.fwcmp-table__actions {
 }
 
 // saved links: the short link of a platform link as a pill under the name; QR code and the link in Feinwerk
-// Campaigns as small actions (R51 D5)
+// Campaigns as small actions
 .fwcmp-shortpill {
   display: inline-block;
   max-width: 100%;
@@ -1612,7 +1626,7 @@ table.fwcmp-table th.fwcmp-table__actions {
   font-size: 11px;
 }
 
-// the admin page: this Matomo's websites against the workspace's (R51 D3)
+// the admin page: this Matomo's websites against the workspace's
 .fwcmp-platform__sites {
   margin-top: 24px;
 }
@@ -1628,7 +1642,7 @@ table.fwcmp-table th.fwcmp-table__actions {
 }
 
 // the campaign page: the heading is the breadcrumb, the campaign's numbers above the tabs, one primary action and a
-// menu for the rest (R50 D1)
+// menu for the rest
 .fwcmp-campaign__back {
   font-weight: normal;
 }
@@ -1733,7 +1747,7 @@ table.fwcmp-table th.fwcmp-table__actions {
   }
 }
 
-// what the connection adds (block G): the comparison, the trial and the steps; the previews at the locked link types
+// what the connection adds: the comparison, the trial and the steps; the previews at the locked link types
 .fwcmp-benefits__table {
   width: 100%;
   margin: 8px 0 12px;
@@ -1809,7 +1823,7 @@ table.fwcmp-table th.fwcmp-table__actions {
   margin: 0 0 12px;
 }
 
-// All campaigns: sortable column heads, the folded group of values only Matomo counted (R50 D2)
+// All campaigns: sortable column heads, the folded group of values only Matomo counted
 .fwcmp-pages__table th .fwcmp-sort {
   padding: 0;
   border: 0;
@@ -1829,7 +1843,7 @@ table.fwcmp-table th.fwcmp-table__actions {
   margin-top: 20px;
 }
 
-// "Link sent? Mark as live" right under the copied link's row (R50 W4)
+// "Link sent? Mark as live" right under the copied link's row
 .fwcmp-list table.fwcmp-table tbody tr.fwcmp-sentrow td {
   padding-top: 0;
   border-top: 0;
@@ -1851,7 +1865,7 @@ table.fwcmp-table th.fwcmp-table__actions {
   margin: 0;
 }
 
-// the edited link's part made in Feinwerk Campaigns (R51 W1)
+// the edited link's part made in Feinwerk Campaigns
 .fwcmp-editing__platform {
   display: flex;
   flex-wrap: wrap;
@@ -1866,7 +1880,7 @@ table.fwcmp-table th.fwcmp-table__actions {
 }
 
 // saved links: platform rows carry two more actions; the actions wrap instead of running out of the box between 1200
-// and 1400 px (UI review 2026-11-26 F1)
+// and 1400 px
 .fwcmp-list table.fwcmp-table td.fwcmp-table__actions {
   white-space: normal;
 }
@@ -1875,12 +1889,12 @@ table.fwcmp-table th.fwcmp-table__actions {
   margin-bottom: 4px;
 }
 
-// the benefits on the admin page: a readable width (W3)
+// the benefits on the admin page: a readable width
 .fwcmp-platform .fwcmp-benefits {
   max-width: 760px;
 }
 
-// the campaign page: the way back small, the menu toggle as high as the button beside it (W4)
+// the campaign page: the way back small, the menu toggle as high as the button beside it
 .fwcmp-campaign__name .fwcmp-campaign__back {
   font-size: 14px;
 }
@@ -1890,12 +1904,143 @@ table.fwcmp-table th.fwcmp-table__actions {
   padding: 0 12px;
 }
 
-// flat buttons on a phone: not indented against the text around them (F5, A16)
-@media (max-width: 600px) {
-  .fwcmp-overview .btn-flat,
-  .fwcmp-platform .btn-flat,
-  .fwcmp-builder .btn-flat {
-    padding-left: 0;
-    padding-right: 0;
+
+// the builder's template editor (side panel)
+.fwcmp-linkbutton.fwcmp-tiles__edit {
+  margin: 0 0 8px;
+}
+
+// folded ad platforms: looks like "More fields" further down
+.fwcmp-disclosure.fwcmp-tiles__toggle {
+  margin: 0 0 8px;
+  color: var(--fwcmp-accent);
+  text-align: left;
+
+  .fwcmp-disclosure__mark {
+    width: auto;
+    color: inherit;
+  }
+}
+
+// while the workspace is asked for its channels: about one row of tiles, so little moves
+.fwcmp-tiles__loading {
+  min-height: 52px;
+  margin: 0 0 8px;
+}
+
+.fwcmp-tiles__from {
+  margin: 0 0 6px;
+}
+
+.fwcmp-tpl__list {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fwcmp-tpl__item {
+  margin: 0;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--fwcmp-border);
+
+  &:last-child {
+    border-bottom: 0;
+  }
+
+  &.is-hidden .fwcmp-tpl__label,
+  &.is-hidden .fwcmp-tpl__values {
+    color: var(--fwcmp-text-lighter);
+  }
+}
+
+.fwcmp-tpl__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+.fwcmp-tpl__text {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.fwcmp-tpl__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 6px;
+}
+
+.fwcmp-tpl__label {
+  font-weight: 600;
+  color: var(--fwcmp-text);
+  overflow-wrap: anywhere;
+}
+
+.fwcmp-tpl__head .fwcmp-badge {
+  margin: 0;
+}
+
+.fwcmp-tpl__values {
+  font-size: 13px;
+  color: var(--fwcmp-text-light);
+  overflow-wrap: anywhere;
+}
+
+.fwcmp-tpl__actions {
+  display: flex;
+  flex: none;
+  gap: 6px;
+
+  .fwcmp-action {
+    min-height: 30px;
+    margin: 0;
+    padding: 4px 10px;
+  }
+}
+
+// the open form stands out from the rows around it
+.fwcmp-tpl__form {
+  padding: 12px;
+  border: 1px solid var(--fwcmp-border);
+  border-radius: 6px;
+
+  .fwcmp-confirm {
+    margin: 0;
+
+    // the question on its own line, both answers side by side
+    > span {
+      flex: 1 0 100%;
+    }
+  }
+}
+
+.fwcmp-tpl__field {
+  margin: 0 0 16px;
+
+  .fwcmp-input {
+    margin-bottom: 2px;
+  }
+}
+
+.fwcmp-tpl__formactions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.fwcmp-linkbutton.fwcmp-tpl__delete {
+  margin: 0 0 0 auto;
+}
+
+.fwcmp-tpl__add {
+  margin: 4px 0 0;
+}
+
+@media (max-width: 480px) {
+  .fwcmp-linkbutton.fwcmp-tpl__delete {
+    margin: 0;
   }
 }

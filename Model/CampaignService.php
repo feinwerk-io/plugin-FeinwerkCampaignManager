@@ -176,7 +176,7 @@ class CampaignService
             }
         }
         $mcr = PluginManager::getInstance()->isPluginActivated(InstanceContext::MCR) ? 1 : 0;
-        // Marketing Campaigns Reporting is recommended, not required (Peter, 2026-11-24): the checklist is complete without it
+        // Marketing Campaigns Reporting is recommended, not required: the checklist is complete without it
         $items = [
             ['key' => 'goals', 'done' => $goals > 0, 'count' => $goals, 'required' => true],
             ['key' => 'marketing_campaigns_reporting', 'done' => $mcr === 1, 'count' => $mcr, 'required' => false],

@@ -13,7 +13,7 @@ use PHPUnit\Framework\TestCase;
 use Piwik\Plugins\FeinwerkCampaignManager\Model\QualityIssues;
 
 /**
- * Spelling groups that are distinct campaigns (UI review 2026-11-26 F3): workspace campaigns such as
+ * Spelling groups that are distinct campaigns: workspace campaigns such as
  * 2026_plugin_test_u6a and _u6e are one letter apart but never variants of one another.
  */
 class QualityDistinctTest extends TestCase

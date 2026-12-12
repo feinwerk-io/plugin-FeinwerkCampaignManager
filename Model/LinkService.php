@@ -84,7 +84,7 @@ class LinkService
      * names, live from now on (the platform made it live), and its id, campaign, short link, QR code and app page. The
      * same URL saved before gets the platform's details added.
      *
-     * @param array $link the platform's link object (contract §4)
+     * @param array $link the platform's link object
      * @param array<string, string> $names the workspace's parameter names per field (convention parameters.names)
      * @return array{row: array, existed: bool}
      */

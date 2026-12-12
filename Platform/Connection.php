@@ -11,9 +11,9 @@ namespace Piwik\Plugins\FeinwerkCampaignManager\Platform;
 
 /**
  * Whether this Matomo is connected to the Feinwerk Campaigns platform. A shared interface: other Feinwerk plugins read
- * it for the tip line funnel of the promotion kit (decision 8 of 2026-11-23: not installed, installed but not
- * connected, connected), always through class_exists() and inside catch (\Throwable). Stable name and signature;
- * announce any change to the plugin sessions and PluginLead first.
+ * it for the tip line funnel of the promotion kit (not installed, installed but not
+ * connected, connected), always through class_exists() and inside catch (\Throwable). Stable name and signature:
+ * other plugins depend on both.
  *
  * isConnected() is a local read of the stored connection (Store, PlatformService): never an HTTP call, never an
  * exception. True while a connection exists whose last known platform state lets it work (trial, active, or not asked

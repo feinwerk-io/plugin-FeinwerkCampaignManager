@@ -43,6 +43,7 @@ class GetLinkBuilder extends Widget
         return $this->renderTemplate('linkBuilder', [
             'idSite' => $idSite,
             'canWrite' => Piwik::isUserHasWriteAccess($idSite),
+            'canAdmin' => Piwik::isUserHasAdminAccess($idSite),
             'feedback' => FeedbackSettings::forPage(),
             // the kit's tip line after the feedback row (admins and super users, never in embeds)
             'promo' => WidgetProps::promo($idSite),

@@ -9,8 +9,7 @@ import { CampaignRow } from './api';
 
 /**
  * A workspace campaign shows its real status in Feinwerk Campaigns, and while it is not live a
- * way to start it there (Peter, 2026-11-26, relayed by CampaignsApp and CampaignsWeb: "ja, b mit
- * ergänzung gilt"). Starting stays in the app, with its start checklist.
+ * way to start it there. Starting stays in the app, with its start checklist.
  */
 export const WORKSPACE_STATUSES = ['draft', 'preparing', 'ready', 'live', 'paused', 'ended', 'archived'];
 

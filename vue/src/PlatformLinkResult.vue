@@ -17,13 +17,13 @@
         <a href="" @click.prevent="$emit('open-list')">{{ tr('ToTheLinks') }}</a>
       </Alert>
     </div>
-    <!-- a short link is what people share: it comes first (R51 W3) -->
+    <!-- a short link is what people share: it comes first -->
     <div v-if="part && part.shortUrl" class="fwcmp-platformlink__short">
       <span>{{ tr('PlatformLinkShortUrl') }}</span>
       <code class="fwcmp-shortpill">{{ shortPill }}</code>
       <button
         type="button"
-        class="btn"
+        class="btn fwcmp-primary"
         @click="copy(part.shortUrl, 'short')"
       >{{ copied === 'short' ? tr('Copied') : tr('PlatformLinkCopyShort') }}</button>
     </div>
@@ -31,7 +31,7 @@
     <div class="fwcmp-actions">
       <button
         type="button"
-        :class="part && part.shortUrl ? 'btn btn-outline' : 'btn'"
+        :class="part && part.shortUrl ? 'btn btn-outline' : 'btn fwcmp-primary'"
         @click="copy(created.url, 'full')"
       >{{ copied === 'full' ? tr('Copied') : copyFullLabel }}</button>
     </div>
@@ -106,7 +106,7 @@
       <button
         ref="createButton"
         type="button"
-        class="btn"
+        class="btn fwcmp-primary"
         :disabled="!store.canCreate"
         aria-describedby="fwcmp-create-missing"
         @click="ask"
@@ -118,7 +118,7 @@
         tabindex="-1"
       >{{ store.missing }}</span>
     </div>
-    <!-- the link is live and locked at once: ask first (Peter, 2026-11-26: "ja"); the question
+    <!-- the link is live and locked at once: ask first; the question
          stays while the link is made, so the focus has its place -->
     <div
       v-else
@@ -131,7 +131,7 @@
       <button
         ref="confirmButton"
         type="button"
-        class="btn"
+        class="btn fwcmp-primary"
         :class="{ 'fwcmp-btn--busy': store.creating }"
         :aria-disabled="store.creating ? 'true' : 'false'"
         @click="store.create()"
@@ -139,11 +139,11 @@
       <button
         v-if="!store.creating"
         type="button"
-        class="btn-flat"
+        class="btn btn-outline"
         @click="cancel"
       >{{ tr('Cancel') }}</button>
     </div>
-    <!-- a failed create next to its button (UI review F7) -->
+    <!-- a failed create next to its button -->
     <div
       v-if="store.createError"
       ref="createError"

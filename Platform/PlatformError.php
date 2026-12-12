@@ -10,7 +10,7 @@
 namespace Piwik\Plugins\FeinwerkCampaignManager\Platform;
 
 /**
- * A platform answer that is no success (contract §3), with the contract's error code: unauthorized, access_lost,
+ * A platform answer that is no success, with the platform's error code: unauthorized, access_lost,
  * forbidden, trial_ended, blocked, not_found, workspace_ended, idempotency_conflict, validation, rate_limited,
  * invalid_grant, and two of our own: unreachable (no answer, timeout, TLS) and bad_answer (no JSON). The platform's
  * message (in the requested language) and the validation fields come along; the token never does.

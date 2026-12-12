@@ -4,8 +4,8 @@
   @link    https://matomo.org
   @license https://www.gnu.org/licenses/gpl-3.0.html GPL v3 or later
 
-  The connected link builder's step 3, under its campaign field (one campaign field in both modes,
-  Peter, 2026-11-29): the field's text finds the workspace's campaigns, one of them is chosen, or a
+  The connected link builder's step 3, under its campaign field (one campaign field in both
+  modes): the field's text finds the workspace's campaigns, one of them is chosen, or a
   new one is made there after a question. One line says what to do and what happens.
 -->
 <template>
@@ -52,7 +52,7 @@
         @click="ask"
       ><span aria-hidden="true">+ </span>{{ tr('PlatformLinkNewCampaign', store.typed) }}</button>
     </div>
-    <!-- a campaign in the workspace is shared with the team: asked first (R51 W5); it stays while
+    <!-- a campaign in the workspace is shared with the team: asked first; it stays while
          the campaign is made, so the focus has its place -->
     <div
       v-if="store.confirmingCampaign"
@@ -65,7 +65,7 @@
       <button
         ref="yes"
         type="button"
-        class="btn"
+        class="btn fwcmp-primary"
         :class="{ 'fwcmp-btn--busy': store.creatingCampaign }"
         :aria-disabled="store.creatingCampaign ? 'true' : 'false'"
         @click="create"
@@ -74,7 +74,7 @@
       <button
         v-if="!store.creatingCampaign"
         type="button"
-        class="btn-flat"
+        class="btn btn-outline"
         @click="cancel"
       >{{ tr('Cancel') }}</button>
     </div>

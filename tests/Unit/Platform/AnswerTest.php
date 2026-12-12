@@ -14,7 +14,7 @@ use Piwik\Plugins\FeinwerkCampaignManager\Platform\Answer;
 use Piwik\Plugins\FeinwerkCampaignManager\Platform\ConnectionState;
 use Piwik\Plugins\FeinwerkCampaignManager\Platform\PlatformError;
 
-/** Platform answers (contract §3) and the stored connection state */
+/** Platform answers and the stored connection state */
 class AnswerTest extends TestCase
 {
     private static function error(int $status, string $body, array $headers = []): PlatformError

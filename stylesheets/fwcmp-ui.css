@@ -1,9 +1,11 @@
 /*
  * The side panel (vue/src/SidePanel.vue) and the segmented switch (vue/src/SegmentedSwitch.vue) of Feinwerk Campaign Manager,
- * Data Exploration's house components with the fwcmp- prefix. Plain CSS with own custom properties: light values as fallbacks, dark values for
+ * shared Feinwerk components with the fwcmp- prefix. Plain CSS with own custom properties: light values as fallbacks, dark values for
  * [data-theme-mode="dark"] and for "auto" with a dark system setting; nothing from Matomo's LESS theme (Matomo 5.0 to 6.x).
  */
 .fwcmp-segmented,
+.fwcmp-tiles,
+.fwcmp-platformlink__matches,
 .fwcmp-sidepanel,
 .fwcmp-sidepanel__backdrop {
     --fwcmp-ui-surface: #fff;
@@ -11,15 +13,30 @@
     --fwcmp-ui-text-light: #5f6b76;
     --fwcmp-ui-border: #d0d7de;
     --fwcmp-ui-hover: #f1f4f7;
-    --fwcmp-ui-accent: #1976d2;
-    --fwcmp-ui-on-accent: #fff;
-    --fwcmp-ui-focus: #1976d2;
+    --fwcmp-ui-accent: #006c72;
+    --fwcmp-ui-focus: var(--theme-color-focus-ring, #0969da);
     --fwcmp-ui-disabled: #9aa5b1;
     --fwcmp-ui-shadow: rgba(0, 0, 0, .22);
     --fwcmp-ui-backdrop: rgba(0, 0, 0, .35);
 }
 
+/* The accent is the primary button's colour (see .btn.fwcmp-primary below): the brand colour darkened in light mode, the
+   brand colour itself in dark mode. A custom property takes any value, so the fixed colour above stays only where the
+   browser does not know color-mix(). Matomo's focus ring reaches only 2.9:1 on the dark surface: dark mode keeps a
+   lighter one. */
+@supports (color: color-mix(in srgb, #000 50%, #fff)) {
+    .fwcmp-segmented,
+    .fwcmp-tiles,
+    .fwcmp-platformlink__matches,
+    .fwcmp-sidepanel,
+    .fwcmp-sidepanel__backdrop {
+        --fwcmp-ui-accent: color-mix(in srgb, var(--theme-color-brand, #43a047) 60%, #000);
+    }
+}
+
 [data-theme-mode="dark"] .fwcmp-segmented,
+[data-theme-mode="dark"] .fwcmp-tiles,
+[data-theme-mode="dark"] .fwcmp-platformlink__matches,
 [data-theme-mode="dark"] .fwcmp-sidepanel,
 [data-theme-mode="dark"] .fwcmp-sidepanel__backdrop {
     --fwcmp-ui-surface: #23272b;
@@ -27,8 +44,7 @@
     --fwcmp-ui-text-light: #aab4be;
     --fwcmp-ui-border: #3d464f;
     --fwcmp-ui-hover: #2d3339;
-    --fwcmp-ui-accent: #6aa9f0;
-    --fwcmp-ui-on-accent: #0b1620;
+    --fwcmp-ui-accent: var(--theme-color-brand, #00d7e3);
     --fwcmp-ui-focus: #8fc0f5;
     --fwcmp-ui-disabled: #66717c;
     --fwcmp-ui-shadow: rgba(0, 0, 0, .6);
@@ -37,6 +53,8 @@
 
 @media (prefers-color-scheme: dark) {
     [data-theme-mode="auto"] .fwcmp-segmented,
+    [data-theme-mode="auto"] .fwcmp-tiles,
+    [data-theme-mode="auto"] .fwcmp-platformlink__matches,
     [data-theme-mode="auto"] .fwcmp-sidepanel,
     [data-theme-mode="auto"] .fwcmp-sidepanel__backdrop {
         --fwcmp-ui-surface: #23272b;
@@ -44,8 +62,7 @@
         --fwcmp-ui-text-light: #aab4be;
         --fwcmp-ui-border: #3d464f;
         --fwcmp-ui-hover: #2d3339;
-        --fwcmp-ui-accent: #6aa9f0;
-        --fwcmp-ui-on-accent: #0b1620;
+        --fwcmp-ui-accent: var(--theme-color-brand, #00d7e3);
         --fwcmp-ui-focus: #8fc0f5;
         --fwcmp-ui-disabled: #66717c;
         --fwcmp-ui-shadow: rgba(0, 0, 0, .6);
@@ -53,8 +70,8 @@
     }
 }
 
-/* Segmented switch: one frame, thin dividers, the chosen option filled with the accent. Height and font size can be set
-   by the place that uses it (--fwcmp-segmented-height, --fwcmp-segmented-font). */
+/* Segmented switch: one frame, thin dividers, the chosen option outlined in the accent (only primary
+   buttons are filled). Height and font size can be set by the place that uses it (--fwcmp-segmented-height, --fwcmp-segmented-font). */
 .fwcmp-segmented {
     display: inline-flex;
     max-width: 100%;
@@ -103,8 +120,9 @@
 .fwcmp-segmented .fwcmp-segmented__option--active,
 .fwcmp-segmented .fwcmp-segmented__option--active:focus,
 .fwcmp-segmented .fwcmp-segmented__option--active:hover:not(:disabled) {
-    background: var(--fwcmp-ui-accent);
-    color: var(--fwcmp-ui-on-accent);
+    background: var(--fwcmp-ui-surface);
+    color: var(--fwcmp-ui-accent);
+    box-shadow: inset 0 0 0 2px var(--fwcmp-ui-accent);
     font-weight: 600;
 }
 
@@ -114,7 +132,7 @@
 }
 
 .fwcmp-segmented .fwcmp-segmented__option--active:focus-visible {
-    outline-color: var(--fwcmp-ui-on-accent);
+    outline-offset: -5px;
 }
 
 .fwcmp-segmented .fwcmp-segmented__option:disabled {
@@ -255,5 +273,110 @@ html.fwcmp-sidepanel-open body {
     .fwcmp-sidepanel-enter-active,
     .fwcmp-sidepanel-leave-active {
         transition: none;
+    }
+}
+
+/* The primary button of the plugin's screens: Matomo's btn plus the class fwcmp-primary. Matomo's own btn has white text
+   on the brand colour (about 2.5:1 on Matomo 6); this one stays in the brand colour and reaches at least 4.5:1 on
+   Matomo 5 and 6: darkened in light mode with white text, as it is in dark mode with dark text, a step further on hover
+   and focus. Disabled buttons keep Matomo's disabled colours. The shades come from color-mix() inside @supports: a
+   declaration with var() counts as valid when the stylesheet is read, so a fixed colour before it would be no fallback.
+   A browser without color-mix() keeps the fixed colours of the normal rules. */
+.btn.fwcmp-primary:not(:disabled):not(.disabled):not([disabled]) {
+    background: #006c72;
+    color: #fff !important;
+}
+
+.btn.fwcmp-primary:not(:disabled):not(.disabled):not([disabled]):hover,
+.btn.fwcmp-primary:not(:disabled):not(.disabled):not([disabled]):focus {
+    background: #00565b;
+}
+
+.btn.fwcmp-primary:not(:disabled):not(.disabled):not([disabled]):focus-visible {
+    outline: 2px solid var(--theme-color-focus-ring, #0969da);
+    outline-offset: 2px;
+}
+
+[data-theme-mode="dark"] .btn.fwcmp-primary:not(:disabled):not(.disabled):not([disabled]) {
+    background: var(--theme-color-brand, #00d7e3);
+    color: #111 !important;
+}
+
+[data-theme-mode="dark"] .btn.fwcmp-primary:not(:disabled):not(.disabled):not([disabled]):hover,
+[data-theme-mode="dark"] .btn.fwcmp-primary:not(:disabled):not(.disabled):not([disabled]):focus {
+    background: #33dfe9;
+}
+
+/* Matomo's focus ring colour has 2.9:1 on the dark page; this one 7.9:1 */
+[data-theme-mode="dark"] .btn.fwcmp-primary:not(:disabled):not(.disabled):not([disabled]):focus-visible {
+    outline-color: #8fc0f5;
+}
+
+@media (prefers-color-scheme: dark) {
+    [data-theme-mode="auto"] .btn.fwcmp-primary:not(:disabled):not(.disabled):not([disabled]) {
+        background: var(--theme-color-brand, #00d7e3);
+        color: #111 !important;
+    }
+
+    [data-theme-mode="auto"] .btn.fwcmp-primary:not(:disabled):not(.disabled):not([disabled]):hover,
+    [data-theme-mode="auto"] .btn.fwcmp-primary:not(:disabled):not(.disabled):not([disabled]):focus {
+        background: #33dfe9;
+    }
+
+    [data-theme-mode="auto"] .btn.fwcmp-primary:not(:disabled):not(.disabled):not([disabled]):focus-visible {
+        outline-color: #8fc0f5;
+    }
+}
+
+@supports (color: color-mix(in srgb, #000 50%, #fff)) {
+    .btn.fwcmp-primary:not(:disabled):not(.disabled):not([disabled]) {
+        background: color-mix(in srgb, var(--theme-color-brand, #43a047) 60%, #000);
+    }
+
+    .btn.fwcmp-primary:not(:disabled):not(.disabled):not([disabled]):hover,
+    .btn.fwcmp-primary:not(:disabled):not(.disabled):not([disabled]):focus {
+        background: color-mix(in srgb, var(--theme-color-brand, #43a047) 48%, #000);
+    }
+
+    [data-theme-mode="dark"] .btn.fwcmp-primary:not(:disabled):not(.disabled):not([disabled]):hover,
+    [data-theme-mode="dark"] .btn.fwcmp-primary:not(:disabled):not(.disabled):not([disabled]):focus {
+        background: color-mix(in srgb, var(--theme-color-brand, #00d7e3) 80%, #fff);
+    }
+
+    @media (prefers-color-scheme: dark) {
+        [data-theme-mode="auto"] .btn.fwcmp-primary:not(:disabled):not(.disabled):not([disabled]):hover,
+        [data-theme-mode="auto"] .btn.fwcmp-primary:not(:disabled):not(.disabled):not([disabled]):focus {
+            background: color-mix(in srgb, var(--theme-color-brand, #00d7e3) 80%, #fff);
+        }
+    }
+}
+
+/* A question puts the focus on its safe answer, and Matomo fills a focused outlined button like a main one: in the
+   questions and in the template editor it stays outlined and shows the focus ring instead. */
+.fwcmp-confirm .btn.btn-outline:focus:not(:hover),
+.fwcmp-tpl .btn.btn-outline:focus:not(:hover),
+.fwcmp-sidepanel__footer .btn.btn-outline:focus:not(:hover) {
+    background: none;
+    color: var(--theme-color-brand, #43a047) !important;
+}
+
+.fwcmp-confirm .btn.btn-outline:focus-visible,
+.fwcmp-tpl .btn.btn-outline:focus-visible,
+.fwcmp-sidepanel__footer .btn.btn-outline:focus-visible {
+    outline: 2px solid var(--theme-color-focus-ring, #0969da);
+    outline-offset: 2px;
+}
+
+[data-theme-mode="dark"] .fwcmp-confirm .btn.btn-outline:focus-visible,
+[data-theme-mode="dark"] .fwcmp-tpl .btn.btn-outline:focus-visible,
+[data-theme-mode="dark"] .fwcmp-sidepanel__footer .btn.btn-outline:focus-visible {
+    outline-color: #8fc0f5;
+}
+
+@media (prefers-color-scheme: dark) {
+    [data-theme-mode="auto"] .fwcmp-confirm .btn.btn-outline:focus-visible,
+    [data-theme-mode="auto"] .fwcmp-tpl .btn.btn-outline:focus-visible,
+    [data-theme-mode="auto"] .fwcmp-sidepanel__footer .btn.btn-outline:focus-visible {
+        outline-color: #8fc0f5;
     }
 }

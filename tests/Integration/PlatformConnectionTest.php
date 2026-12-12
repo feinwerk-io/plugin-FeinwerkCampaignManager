@@ -23,7 +23,7 @@ use Piwik\Tests\Framework\Mock\FakeAccess;
 use Piwik\Tests\Framework\TestCase\IntegrationTestCase;
 
 /**
- * The connection to Feinwerk Campaigns against a scripted platform (contract §1 to §4): nothing is sent before a
+ * The connection to Feinwerk Campaigns against a scripted platform: nothing is sent before a
  * connection exists, the return accepts only the stored state of the same login once, the token goes only to the
  * platform, and lost or blocked connections fall back to the standalone mode.
  *
@@ -296,7 +296,7 @@ class PlatformConnectionTest extends IntegrationTestCase
         $this->assertFalse(Option::get(Store::PENDING));
     }
 
-    /** what the connection adds: promotion, so admins only and off with promotions = 0 (decision 1 of 2026-11-23) */
+    /** what the connection adds: promotion, so admins only and off with promotions = 0 */
     public function test_theBenefitsAreForAdminsWhilePromotionsAreOn(): void
     {
         $status = API::getInstance()->getConnectionStatus();

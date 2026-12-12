@@ -7,8 +7,8 @@
   Administration > Platform > Feinwerk Campaigns: the connection (Controller::platform).
   Reads the status through FeinwerkCampaignManager.getConnectionStatus; connecting is a POST
   to connectStart with the page's nonce (a person in a browser, never through the API);
-  disconnecting asks first. Neutral product text only (Peter's decision 1 of 2026-11-23:
-  benefit copy is promotion). Super users only.
+  disconnecting asks first. Neutral product text only (benefit copy is
+  promotion). Super users only.
 -->
 <template>
   <div class="fwcmp-platform">
@@ -18,7 +18,7 @@
         <ActivityIndicator :loading="loading" />
         <Alert v-if="error" severity="danger">
           {{ error }}
-          <button type="button" class="btn-flat fwcmp-retry" @click="load">
+          <button type="button" class="btn btn-outline fwcmp-retry" @click="load">
             {{ tr('Retry') }}
           </button>
         </Alert>
@@ -36,13 +36,13 @@
                 {{ tr('PlatformApprovedBy', status.person.name) }}
               </template>
             </p>
-            <!-- Buy during the trial and after it ended (UI review F2) -->
+            <!-- Buy during the trial and after it ended -->
             <p
               v-if="trialText || (status.canBuy && status.links.buy)"
               class="fwcmp-platform__line"
             >
               {{ trialText }}
-              <!-- near the end of the trial: what is in use next to Buy (block G6) -->
+              <!-- near the end of the trial: what is in use next to Buy -->
               <template v-if="inUseText">{{ inUseText }}</template>
               <a
                 v-if="status.canBuy && status.links.buy"
@@ -51,7 +51,7 @@
                 rel="noopener noreferrer"
               >{{ tr('PlatformBuy') }}</a>
             </p>
-            <!-- right after connecting: the next step (block G6) -->
+            <!-- right after connecting: the next step -->
             <div
               v-if="status.connected && status.inUse && status.inUse.shortLinks === 0"
               class="fwcmp-notice"
@@ -63,7 +63,7 @@
             <div class="fwcmp-platform__actions">
               <a
                 v-if="status.links.app && !confirming"
-                class="btn"
+                class="btn fwcmp-primary"
                 :href="status.links.app"
                 target="_blank"
                 rel="noopener noreferrer"
@@ -76,17 +76,20 @@
                 class="fwcmp-platform__form"
               >
                 <input type="hidden" name="nonce" :value="connectNonce">
-                <button type="submit" class="btn">{{ tr('PlatformReconnect') }}</button>
+                <button
+                  type="submit"
+                  class="btn fwcmp-primary"
+                >{{ tr('PlatformReconnect') }}</button>
               </form>
               <button
                 v-if="!confirming"
                 ref="disconnectButton"
                 type="button"
-                class="btn-flat"
+                class="btn btn-outline"
                 @click="askDisconnect"
               >{{ tr('PlatformDisconnect') }}</button>
             </div>
-            <!-- which Matomo website belongs to which workspace website (R51 D3) -->
+            <!-- which Matomo website belongs to which workspace website -->
             <section
               v-if="status.connected"
               class="fwcmp-platform__sites"
@@ -129,7 +132,7 @@
               <button
                 v-if="sites.length < sitesTotal"
                 type="button"
-                class="btn-flat"
+                class="btn btn-outline"
                 :disabled="sitesLoading"
                 @click="loadSites"
               >{{ tr('PlatformSitesMore') }}</button>
@@ -154,11 +157,11 @@
               <button
                 ref="confirmButton"
                 type="button"
-                class="btn"
+                class="btn fwcmp-primary"
                 :disabled="busy"
                 @click="disconnect"
               >{{ tr('PlatformDisconnectYes') }}</button>
-              <button type="button" class="btn-flat" @click="cancelDisconnect">
+              <button type="button" class="btn btn-outline" @click="cancelDisconnect">
                 {{ tr('Cancel') }}
               </button>
             </div>
@@ -166,7 +169,7 @@
           <!-- not connected: what it does, what is sent, the button -->
           <template v-else>
             <p>{{ tr('PlatformIntro') }}</p>
-            <!-- what the connection adds: promotion, so admins only (block G2, decision 1) -->
+            <!-- what the connection adds: promotion, so admins only -->
             <PlatformBenefits v-if="status.promote" :more-url="status.moreUrl || ''" />
             <!-- a div: Morpheus' "#content .card-content p" colour would beat the quieter one -->
             <div class="fwcmp-platform__sent">{{ tr('PlatformWhatIsSent') }}</div>
@@ -178,7 +181,7 @@
               class="fwcmp-platform__form"
             >
               <input type="hidden" name="nonce" :value="connectNonce">
-              <button ref="connectButton" type="submit" class="btn">
+              <button ref="connectButton" type="submit" class="btn fwcmp-primary">
                 {{ tr('PlatformConnect') }}
               </button>
             </form>
@@ -348,7 +351,7 @@ export default defineComponent({
       disconnectPlatform().then((status) => {
         this.status = status;
         this.confirming = false;
-        // the confirmation and its button are gone: on to Connect (UI review F7)
+        // the confirmation and its button are gone: on to Connect
         this.$nextTick(() => {
           const button = this.$refs.connectButton as HTMLElement | undefined;
           if (button) {

@@ -3,9 +3,9 @@
   @link    https://matomo.org
   @license https://www.gnu.org/licenses/gpl-3.0.html GPL v3 or later
 
-  One joined control: Data Exploration's segmented switch (main 99e0d01, itself Live Dashboard's
-  control) with the fwcmp- prefix: a disabled flag and a tooltip per option. Self-contained: no
-  plugin imports, texts come in as props, styles in stylesheets/fwcmp-ui.css.
+  One joined control, the shared Feinwerk segmented switch with the fwcmp- prefix: a disabled
+  flag and a tooltip per option. Self-contained: no plugin imports, texts come in as props,
+  styles in stylesheets/fwcmp-ui.css.
 -->
 <template>
   <div

@@ -10,7 +10,7 @@ import { translate } from 'CoreHome';
 import {
   addPlatformCampaign, addPlatformLink, fetchPlatformCampaigns, fetchPlatformConvention, Link,
   LinkForm, PlatformCampaign, PlatformConvention, PlatformField, PlatformLinkInput,
-  previewPlatformLink,
+  previewPlatformLink, Template,
 } from './api';
 import plainText from './plainText';
 import { isPassing, splitPlatformError } from './platformReason';
@@ -26,7 +26,7 @@ const SHOWN = 8;
 
 /** Matomo's AjaxHelper never answers when the connection drops, so nothing waits longer */
 const PATIENCE = 30000;
-const PATIENCE_WRITING = 60000;
+export const PATIENCE_WRITING = 60000;
 
 export type LinkType = 'link' | 'short' | 'qr';
 
@@ -92,6 +92,65 @@ function fold(value: string): string {
     .replace(/[\s_-]+/g, '-');
 }
 
+/** a value the ad platform fills in ({gclid}, {{ad.name}}, __CID_NAME__) */
+const PLACEHOLDER = /\{[^}]*\}|__[A-Z0-9_]+__/;
+
+/** the fields that can hold one */
+const PLACEHOLDER_FIELDS: (keyof LinkForm)[] = [
+  'source', 'medium', 'content', 'keyword', 'placement',
+];
+
+/**
+ * The builder's tiles while the website is in the workspace: its channel cards, then its ad
+ * networks. A card whose medium (or source, or every platform) the workspace's lists no longer
+ * hold is left out, as the platform would refuse its links.
+ */
+export function workspaceTiles(conv: PlatformConvention['convention']): Template[] {
+  const list = (key: string): string[] | null => {
+    const field = conv.fields.find((f) => f.key === key && f.type === 'list' && f.values.length);
+    return field ? field.values.map((v) => fold(`${v.value}`)) : null;
+  };
+  const mediums = list('medium');
+  const sources = list('source');
+  const tiles: Template[] = [];
+  (conv.channels || []).forEach((c) => {
+    const medium = `${c.medium || ''}`;
+    const source = c.source === null || c.source === undefined ? '' : `${c.source}`;
+    let platforms = (c.platforms || []).map((p) => `${p.source}`).filter((v) => v !== '');
+    if (medium === '' || (mediums && !mediums.includes(fold(medium)))) {
+      return;
+    }
+    if (sources) {
+      platforms = platforms.filter((v) => sources.includes(fold(v)));
+      if (source !== '' ? !sources.includes(fold(source)) : !platforms.length) {
+        return;
+      }
+    }
+    tiles.push({
+      key: c.key, label: c.label, source, medium, sources: platforms, kind: 'channel',
+    });
+  });
+  (conv.networks || []).forEach((n) => {
+    const values = n.values || {};
+    const medium = `${values.medium || ''}`;
+    if (medium === '') {
+      return;
+    }
+    tiles.push({
+      key: n.key,
+      label: n.label,
+      source: `${values.source || ''}`,
+      medium,
+      sources: [],
+      kind: 'network',
+      // none (also emptied in the workspace) leaves the person's own value alone
+      content: values.content ? `${values.content}` : undefined,
+      term: values.term ? `${values.term}` : undefined,
+    });
+  });
+  return tiles;
+}
+
 /** an error of the platform's preview, with the builder's field it is about */
 export interface PreviewError {
   field: string;
@@ -144,6 +203,9 @@ export class PlatformLink {
 
   linkType: LinkType = 'short';
 
+  /** the type the person chose: back once ad placeholders no longer forbid it */
+  wantedType: LinkType = 'short';
+
   /** the inline question before a new workspace campaign, and while it is made */
   confirmingCampaign = false;
 
@@ -167,6 +229,13 @@ export class PlatformLink {
 
   /** the preview could not be read (the link may be created all the same) */
   previewFailed = '';
+
+  /**
+   * the values (addressKey) and channel whose preview held an ad placeholder the form does not
+   * show. Kept apart from the preview: the type it forces asks for a new preview, which must not
+   * free the type again
+   */
+  placeholderFor: { address: string; channel: string } | null = null;
 
   /** the preview shows the values before the last change until the platform has answered */
   previewPending = false;
@@ -199,10 +268,9 @@ export class PlatformLink {
 
   /** called on the reactive object, so the watchers and answers below change what is shown */
   start(): void {
-    if (!this.types.includes(this.linkType)) {
-      this.linkType = 'link';
-    }
+    this.fitType();
     this.stops = [
+      watch(() => this.usableTypes.join(), () => this.fitType()),
       watch(() => this.form.campaign, (value) => this.campaignChanged(value)),
       watch(() => this.previewKey, () => this.valuesChanged()),
       // a question that can no longer be answered with "Create" closes, whatever the reason
@@ -242,6 +310,45 @@ export class PlatformLink {
       }
     }
     return out;
+  }
+
+  /** the tiles of step 2 from the workspace */
+  get tiles(): Template[] {
+    return this.convention ? workspaceTiles(this.convention) : [];
+  }
+
+  /**
+   * the link carries ad placeholders, in its values or in a parameter the platform's preview
+   * added to them: the platform makes it a full link only
+   */
+  get placeholderOnly(): boolean {
+    return this.placeholderInForm || this.placeholderAdded;
+  }
+
+  get placeholderInForm(): boolean {
+    return PLACEHOLDER_FIELDS.some((f) => PLACEHOLDER.test(`${this.form[f] || ''}`));
+  }
+
+  /** empties the fields that hold one */
+  removePlaceholders(): void {
+    PLACEHOLDER_FIELDS.filter((f) => PLACEHOLDER.test(`${this.form[f] || ''}`)).forEach((f) => {
+      this.form[f] = '';
+    });
+  }
+
+  /**
+   * the platform added one for these values, or for this channel's last ones while it is asked
+   * again: so the type does not jump with every change
+   */
+  get placeholderAdded(): boolean {
+    const known = this.placeholderFor;
+    return !!known && (known.address === this.addressKey
+      || (this.previewPending && known.channel === this.channel));
+  }
+
+  /** the types this link can have now */
+  get usableTypes(): LinkType[] {
+    return this.placeholderOnly ? ['link'] : this.types;
   }
 
   get passing(): boolean {
@@ -371,17 +478,22 @@ export class PlatformLink {
     return this.preview ? tr('PlatformLinkPreviewReady') : '';
   }
 
+  /** the workspace tile the link is made for: a channel card or an ad network key */
   get channel(): string {
     const key = this.source.channelKey();
-    const conv = this.convention;
-    return conv && conv.channels.some((c) => c.key === key) ? key : '';
+    return key !== '' && this.tiles.some((t) => t.key === key) ? key : '';
   }
 
   /** what the platform's preview depends on */
   get previewKey(): string {
+    return JSON.stringify([this.addressKey, this.linkType]);
+  }
+
+  /** what the link's address depends on: all but the link type */
+  get addressKey(): string {
     const f = this.form;
     return JSON.stringify([f.targetUrl, f.source, f.medium, f.content, f.keyword, f.placement,
-      this.chosen ? this.chosen.id : '', this.linkType, this.channel]);
+      this.chosen ? this.chosen.id : '', this.channel]);
   }
 
   /** the list field of this key whose current value is not in the workspace's list, if any */
@@ -417,7 +529,7 @@ export class PlatformLink {
     });
   }
 
-  /** step 3's value and the chosen campaign never disagree (UI review F1) */
+  /** step 3's value and the chosen campaign never disagree */
   campaignChanged(value: string): void {
     const typed = `${value || ''}`.trim();
     if (this.chosen && this.chosen.parameter !== typed) {
@@ -530,8 +642,14 @@ export class PlatformLink {
     this.confirming = open;
   }
 
+  /** the chosen type where the link allows it, else the full link */
+  fitType(): void {
+    this.linkType = this.usableTypes.includes(this.wantedType) ? this.wantedType : 'link';
+  }
+
   setLinkType(type: string): void {
     this.linkType = type as LinkType;
+    this.wantedType = type as LinkType;
   }
 
   /** choosing writes the campaign's value and does not search: the list stays as it was */
@@ -623,6 +741,11 @@ export class PlatformLink {
         this.previewPending = false;
         this.previewAnswered = true;
         this.preview = answer.url || '';
+        // only the parameters the platform adds: braces in the target's own address do no harm
+        // one the form shows is the person's to remove: only the platform's own is remembered
+        this.placeholderFor = !this.placeholderInForm
+          && (answer.params || []).some((p) => PLACEHOLDER.test(`${p.value || ''}`))
+          ? { address: this.addressKey, channel: this.channel } : null;
         this.previewErrors = this.explainErrors(answer.errors || {});
         this.previewWarnings = answer.warnings || [];
       }).catch((e: Error) => {
@@ -637,7 +760,7 @@ export class PlatformLink {
     }, pause);
   }
 
-  /** the platform's errors with the builder's own field names (R51 W6) */
+  /** the platform's errors with the builder's own field names */
   explainErrors(errors: Record<string, string[] | string>): PreviewError[] {
     return Object.keys(errors).map((k) => {
       // a value's error comes as "values.source"

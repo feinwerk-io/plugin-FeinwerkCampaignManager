@@ -16,14 +16,14 @@
         <button
           v-if="canWrite"
           type="button"
-          class="btn"
+          class="btn fwcmp-primary"
           @click="openPanel(null)"
         >{{ tr('NewCampaign') }}</button>
-        <!-- "New link" for those who can save one, as on every page (R50 W9) -->
+        <!-- "New link" for those who can save one, as on every page -->
         <button
           v-if="canWrite"
           type="button"
-          class="btn-flat"
+          class="btn btn-outline"
           @click="openBuilder('')"
         >{{ tr('NewLink') }}</button>
       </div>
@@ -47,7 +47,7 @@
           <span class="fwcmp-checklist__mark" aria-hidden="true">{{ item.done ? '✓' : '○' }}</span>
           <span class="fwcmp-sr-only">{{ item.done ? tr('Done') : tr('Open') }}</span>
           <span class="fwcmp-checklist__text">
-            <!-- "recommended" has one look on every page (R50 W8) -->
+            <!-- "recommended" has one look on every page -->
             <span
               v-if="!item.required && !item.done"
               class="fwcmp-badge fwcmp-badge--live"
@@ -83,7 +83,11 @@
     <ActivityIndicator :loading="loading" />
     <Alert v-if="error" severity="danger">
       {{ error }}
-      <button type="button" class="btn-flat fwcmp-retry" @click="load">{{ tr('Retry') }}</button>
+      <button
+        type="button"
+        class="btn btn-outline fwcmp-retry"
+        @click="load"
+      >{{ tr('Retry') }}</button>
     </Alert>
     <Alert v-if="actionError" severity="danger">{{ actionError }}</Alert>
     <div v-if="notice" class="fwcmp-notice" role="status">
@@ -99,7 +103,11 @@
     <div v-if="!loading && !error && rows.length === 0" class="fwcmp-empty">
       <p>{{ emptyText }}</p>
       <div v-if="!showArchived" class="fwcmp-empty__actions">
-        <button type="button" class="btn" @click="openBuilder('')">{{ tr('OpenBuilder') }}</button>
+        <button
+          type="button"
+          class="btn fwcmp-primary"
+          @click="openBuilder('')"
+        >{{ tr('OpenBuilder') }}</button>
         <button
           v-if="canWrite"
           type="button"
@@ -151,7 +159,7 @@
               <a :href="campaignPageUrl(row.campaign)">{{ row.name || row.campaign }}</a>
             </h4>
             <code v-if="row.name" class="fwcmp-card__value">{{ row.campaign }}</code>
-            <!-- a campaign of the connected workspace: open it there (Peter, 2026-11-26) -->
+            <!-- a campaign of the connected workspace: open it there -->
             <a
               v-if="row.platform && row.platform.appUrl"
               class="fwcmp-applink"
@@ -161,7 +169,7 @@
               :title="tr('PlatformOpenCampaignTooltip')"
               :aria-label="tr('PlatformOpenCampaignOf', label(row))"
             >Feinwerk Campaigns<span class="icon-outlink" aria-hidden="true" /></a>
-            <!-- its real status in the workspace (decision b, 2026-11-26) -->
+            <!-- its real status in the workspace -->
             <span
               v-if="row.platform"
               class="fwcmp-badge"
@@ -439,7 +447,7 @@ export default defineComponent({
     label(row: CampaignRow): string {
       return row.name || row.campaign;
     },
-    /** "2 saved links: 1 live, 1 draft" (Peter, 2026-11-25: the card counts the link states) */
+    /** "2 saved links: 1 live, 1 draft": the card counts the link states */
     linksText(row: CampaignRow): string {
       const count = row.activeLinks === 1
         ? this.tr('OneSavedLink')
@@ -528,7 +536,7 @@ export default defineComponent({
         return this.tr('FromTo', this.day(row.startDate), this.day(row.endDate));
       }
       if (row.startDate) {
-        // a start still to come reads "from", not "since" (UI review R52 W7)
+        // a start still to come reads "from", not "since"
         return this.tr(row.phase === 'preparing' ? 'StartsOn' : 'Since', this.day(row.startDate));
       }
       if (row.endDate) {

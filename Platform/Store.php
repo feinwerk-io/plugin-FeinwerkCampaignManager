@@ -19,7 +19,7 @@ class Store
 {
     public const CONNECTION = 'fw_campaignmanager_platform';
     public const PENDING = 'fw_campaignmanager_connect';
-    /** the platform keeps a connect request 48 hours after a sign-up (contract §1.1), so the return may come that late */
+    /** the platform keeps a connect request 48 hours after a sign-up, so the return may come that late */
     public const PENDING_SECONDS = 172800;
 
     public function connection(): ?ConnectionState
@@ -67,7 +67,7 @@ class Store
         Option::set(self::PENDING, (string) json_encode($pending));
     }
 
-    /** the platform's code is single use and lives 10 minutes (contract §1.3) */
+    /** the platform's code is single use and lives 10 minutes */
     public const CODE_SECONDS = 600;
 
     /** the cookie that carries the starting browser's value (PlatformService::connectStart) */

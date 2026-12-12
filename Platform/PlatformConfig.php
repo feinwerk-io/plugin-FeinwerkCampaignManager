@@ -13,8 +13,8 @@ use Piwik\Config;
 
 /**
  * Where the platform is and whether the plugin may offer it at all. config.ini.php, section [FeinwerkCampaignManager]:
- * platform = 0 hides everything platform-related (Peter's decision 1 of 2026-11-23: the connect button is product, not
- * promotion, with its own switch); platform_url only for tests against another installation (default the live app).
+ * platform = 0 hides everything platform-related (the connect button is product, not promotion, with its
+ * own switch); platform_url only for tests against another installation (default the live app).
  */
 final class PlatformConfig
 {
@@ -76,7 +76,7 @@ final class PlatformConfig
     }
 
     /**
-     * Matomo for WordPress: the return from the platform is not tested there yet (decision 4 of 2026-11-23), so the
+     * Matomo for WordPress: the return from the platform is not tested there yet, so the
      * connect button gives way to a note.
      */
     public static function isWordPress(): bool

@@ -86,6 +86,22 @@ class ConnectorInstallerControllerTest extends IntegrationTestCase
         self::assertStringContainsString('top.location = self.location', $html, "the frame guard of Matomo's admin pages");
     }
 
+    /**
+     * The request keeps its snapshot until an install attempt drops it: a failed activation then shows Activate and
+     * the admin menu of the same request follows, instead of the state from before the click.
+     */
+    public function test_after_an_install_attempt_the_environment_is_read_again(): void
+    {
+        $before = ConnectorInstaller::environment();
+        self::assertTrue($before['enabled'], 'switched on by default');
+
+        Config::getInstance()->FeinwerkCampaignManager = [ConnectorInstaller::SWITCH => '0'];
+        self::assertSame($before, ConnectorInstaller::environment(), 'the request keeps its snapshot');
+
+        ConnectorInstaller::forgetEnvironment();
+        self::assertFalse(ConnectorInstaller::environment()['enabled'], 'read again: the new situation');
+    }
+
     public function test_the_click_leads_to_the_admin_home_when_there_is_nothing_to_offer(): void
     {
         Config::getInstance()->FeinwerkCampaignManager = [ConnectorInstaller::SWITCH => '0'];

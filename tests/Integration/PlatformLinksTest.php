@@ -29,7 +29,7 @@ use Piwik\Tests\Framework\Mock\FakeAccess;
 use Piwik\Tests\Framework\TestCase\IntegrationTestCase;
 
 /**
- * The connected link builder's API against a scripted platform (contract §4): website mapping, platform campaigns,
+ * The connected link builder's API against a scripted platform: website mapping, platform campaigns,
  * links with short link and QR code kept in the local list, idempotency keys, and the 409 when not connected.
  *
  * @group FeinwerkCampaignManager
@@ -39,7 +39,7 @@ class PlatformLinksTest extends IntegrationTestCase
     /** @var FakePlatform */
     public static $platform;
 
-    /** the row shapes of GET /websites as CampaignsApp's code builds them (2026-11-26) */
+    /** the row shapes of GET /websites as the platform answers them */
     private const WEBSITES = [
         // the workspace reads from this Matomo (connection in the app): this_matomo true
         ['id' => 'WEB1', 'name' => 'Lindenholz', 'url' => 'https://www.lindenholz.example', 'domains' => ['lindenholz.example'],
@@ -108,7 +108,7 @@ class PlatformLinksTest extends IntegrationTestCase
         $this->assertCount(2, self::$platform->calls, 'websites and convention once each, then from the cache');
     }
 
-    /** a second Matomo site with the address of a website tied to another site maps to nothing (CampaignsApp, 2026-11-25) */
+    /** a second Matomo site with the address of a website tied to another site maps to nothing */
     public function test_aWebsiteTiedToAnotherSiteIsNotTakenByDomain(): void
     {
         Fixture::createWebsite('2026-01-01 00:00:00', 0, 'Lindenholz copy', 'https://www.lindenholz.example');
@@ -153,7 +153,9 @@ class PlatformLinksTest extends IntegrationTestCase
         $this->assertStringEndsWith('/api/plugin/v1/links', self::$platform->calls[2][1], 'the convention first, then the link');
         $sent = json_decode((string) self::$platform->calls[2][3], true);
         $this->assertSame(['WEB1', 'CAMP1', 'live', true, true], [$sent['website_id'], $sent['campaign_id'], $sent['status'], $sent['short_link'], $sent['dynamic_qr']]);
-        $this->assertSame(['source' => 'newsletter', 'medium' => 'email', 'content' => 'kopf'], $sent['values']);
+        // content and term always go along, also empty: for an ad network channel an empty one means "none", not the
+        // network's default placeholder
+        $this->assertSame(['source' => 'newsletter', 'medium' => 'email', 'content' => 'kopf', 'term' => ''], $sent['values']);
 
         $saved = $answer['link'];
         $this->assertFalse($answer['existed']);
@@ -174,7 +176,7 @@ class PlatformLinksTest extends IntegrationTestCase
         $this->assertSame(1, API::getInstance()->getLinks(1)['total']);
     }
 
-    /** QR codes only while the connection works; nothing about the platform with platform = 0 (UI review F3) */
+    /** QR codes only while the connection works; nothing about the platform with platform = 0 */
     public function test_theListShowsPlatformPartsOnlyWhileUsable(): void
     {
         $link = ['id' => 'LINK2', 'status' => 'live', 'campaign_id' => 'CAMP1',
@@ -359,7 +361,7 @@ class PlatformLinksTest extends IntegrationTestCase
         $this->assertSame(1, API::getInstance()->getLinks(1)['total']);
     }
 
-    /** while connected the overview shows the workspace campaigns of the site's website (Peter, 2026-11-26: "Q2 ja") */
+    /** while connected the overview shows the workspace campaigns of the site's website */
     public function test_theOverviewShowsTheWorkspaceCampaigns(): void
     {
         self::$platform->answer(200, self::WEBSITES);
@@ -387,7 +389,7 @@ class PlatformLinksTest extends IntegrationTestCase
         $this->assertSame([], array_filter(API::getInstance()->getCampaigns(3, 'day', '2026-11-20'), static fn($r) => $r['platform'] !== null));
     }
 
-    /** "Neue Kampagne" while connected: created in the workspace, details here under its value (Peter, 2026-11-26) */
+    /** "Neue Kampagne" while connected: created in the workspace, details here under its value */
     public function test_aNewCampaignGoesToTheWorkspaceAndKeepsItsDetailsHere(): void
     {
         $campaign = ['id' => 'CAMP7', 'name' => 'Herbst', 'parameter' => '2026_herbst', 'status' => 'draft', 'website_ids' => ['WEB1'],
@@ -407,7 +409,7 @@ class PlatformLinksTest extends IntegrationTestCase
             $row['startDate'], $row['platform']['id'], $row['notes']], 'creating cleared the cached list; name and start from the workspace');
     }
 
-    /** the admin page's table: this Matomo's sites against the workspace websites (UI review R51 D3) */
+    /** the admin page's table: this Matomo's sites against the workspace websites */
     public function test_superUsersSeeWhichSiteBelongsToWhichWebsite(): void
     {
         self::$platform->answer(200, self::WEBSITES);

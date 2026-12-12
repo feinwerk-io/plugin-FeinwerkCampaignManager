@@ -4,15 +4,15 @@
   @link    https://matomo.org
   @license https://www.gnu.org/licenses/gpl-3.0.html GPL v3 or later
 
-  The small connection status above each Campaigns page (Peter's decision 1 of 2026-11-23):
+  The small connection status above each Campaigns page:
   connected, "In Feinwerk Campaigns öffnen" for everyone; not connected, the status and
   "Verbinden" for super users only (others see nothing), except on the link builder, which offers
-  it under the link type (hide-connect; Peter, 2026-11-26: "Q1 nur unter der Link-Art");
+  it under the link type (hide-connect);
   platform = 0 or a failed read: nothing. Reads FeinwerkCampaignManager.getConnectionStatus,
   which makes no outbound call while not connected.
 -->
 <template>
-  <div v-if="visible" class="fwcmp-platformstatus">
+  <div v-if="visible && status" class="fwcmp-platformstatus">
     <template v-if="status.mode === 'connected' && status.connected && status.links.app">
       <a
         :href="status.links.app"
@@ -22,7 +22,7 @@
       >{{ tr('PlatformOpen') }}</a>
     </template>
     <!-- connected, but not usable now: super users see why; connecting again only where it helps
-         (UI review F2), else the details on the admin page -->
+        , else the details on the admin page -->
     <template v-else-if="status.mode === 'connected' && status.connectUrl">
       <span>{{ tr(shortReason) }}</span>
       <a :href="status.connectUrl">
@@ -31,7 +31,7 @@
     </template>
     <template v-else-if="status.mode === 'standalone'">
       <span>{{ tr('PlatformNotConnected') }}</span>
-      <a :href="status.connectUrl">{{ tr('PlatformConnect') }}</a>
+      <a :href="status.connectUrl || undefined">{{ tr('PlatformConnect') }}</a>
     </template>
   </div>
 </template>

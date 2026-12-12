@@ -33,7 +33,7 @@ class QualityIssues
     }
 
     /**
-     * Spelling groups that are no spelling variants (UI review 2026-11-26 F3): two or more known campaigns (with
+     * Spelling groups that are no spelling variants: two or more known campaigns (with
      * details here, or campaigns of the connected workspace) are distinct campaigns, never variants of one another, so
      * such a group goes; a group in which every value has its own saved links may be distinct campaigns too, so it
      * keeps its values but recommends none (maybeDistinct). Pure.

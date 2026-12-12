@@ -16,8 +16,10 @@ use Piwik\Piwik;
 use Piwik\Plugin\Manager as PluginManager;
 use Piwik\Plugins\FeinwerkCampaignManager\Feedback\PluginFeedback;
 use Piwik\Plugins\FeinwerkCampaignManager\Http\InvalidInputException;
+use Piwik\Plugins\FeinwerkCampaignManager\Http\NotFoundException;
 use Piwik\Plugins\FeinwerkCampaignManager\Link\Fields;
-use Piwik\Plugins\FeinwerkCampaignManager\Link\Templates;
+use Piwik\Plugins\FeinwerkCampaignManager\Link\TemplateError;
+use Piwik\Plugins\FeinwerkCampaignManager\Link\TemplateSet;
 use Piwik\Plugins\FeinwerkCampaignManager\Campaign\Overview;
 use Piwik\Plugins\FeinwerkCampaignManager\Model\CampaignPresenter;
 use Piwik\Plugins\FeinwerkCampaignManager\Model\CampaignResults;
@@ -33,6 +35,7 @@ use Piwik\Plugins\FeinwerkCampaignManager\Model\LinkService;
 use Piwik\Plugins\FeinwerkCampaignManager\Model\Messages;
 use Piwik\Plugins\FeinwerkCampaignManager\Model\QualityIssues;
 use Piwik\Plugins\FeinwerkCampaignManager\Model\Suggestions;
+use Piwik\Plugins\FeinwerkCampaignManager\Model\TemplateStore;
 use Piwik\Site;
 use Piwik\Translation\Translator;
 use Piwik\Version;
@@ -44,10 +47,13 @@ use Piwik\Version;
  * content, campaignId, group, placement. Parameter sets: utm (default), mtm, and own when this Matomo is configured
  * for other names (see getParameterSets). Core Matomo stores only campaign and keyword; the other fields need the free
  * plugin Marketing Campaigns Reporting. Short links and QR codes need a connection to the Feinwerk Campaigns platform
- * (see getConnectionStatus); none of these methods calls the platform or any other outside service.
+ * (see getConnectionStatus). While connected, the methods with Platform in their name ask the platform, and so do
+ * getConnectionStatus, getCampaigns, getCampaign, getCampaignResults and getQualityIssues (its answer is kept for five
+ * minutes). sendFeedback sends its vote to the Feinwerk store. All other methods stay in this Matomo.
  *
- * Access: view access reads and previews, write access saves, changes and archives. Invalid input answers HTTP 400
- * with a message naming the parameter, the value and what is allowed; an unknown idLink answers HTTP 404.
+ * Access: view access reads and previews, write access saves, changes and archives, admin access changes the link
+ * builder's templates. Invalid input answers HTTP 400 with a message naming the parameter, the value and what is
+ * allowed; an unknown idLink or template key answers HTTP 404.
  *
  * @method static \Piwik\Plugins\FeinwerkCampaignManager\API getInstance()
  */
@@ -92,7 +98,7 @@ class API extends \Piwik\Plugin\API
         $status = StaticContainer::get(PlatformService::class)->status($lang, Date::now()->getDatetime());
         $superUser = Piwik::hasUserSuperUserAccess();
         $connected = $status['mode'] === 'connected' && $status['reason'] === '';
-        // what the connection adds is promotion (decision 1 of 2026-11-23): admins only, Feinwerk promotions on
+        // what the connection adds is promotion: admins only, Feinwerk promotions on
         $promote = $status['mode'] === 'standalone' && !PlatformConfig::isWordPress()
             && \Piwik\Plugins\FeinwerkCampaignManager\Promo\PromoLine::shownToCurrentUser();
 
@@ -111,7 +117,7 @@ class API extends \Piwik\Plugin\API
             'connectUrl' => $superUser && $status['mode'] !== 'disabled' ? 'index.php?module=FeinwerkCampaignManager&action=platform' : null,
             'checkedAt' => $status['checkedAt'],
             'promote' => $promote,
-            // the landing page's section for Campaign Manager users (CampaignsWeb, 2026-11-26)
+            // the landing page's section for Campaign Manager users
             'moreUrl' => $promote ? \Piwik\Plugins\FeinwerkCampaignManager\Promo\PromoLine::url('campaigns', self::userLanguage()) . '#campaign-manager' : null,
             'inUse' => $superUser && $status['mode'] === 'connected' ? (new \Piwik\Plugins\FeinwerkCampaignManager\Dao\LinkDao())->countPlatformInUse() : null,
         ];
@@ -264,9 +270,12 @@ class API extends \Piwik\Plugin\API
      *                                   (required)
      * @param string $source source, from the convention's list where it has one (see getPlatformConvention)
      * @param string $medium medium, from the convention's list where it has one
-     * @param string $content content (optional)
-     * @param string $keyword keyword or term (optional)
-     * @param string $channel a channel key or ad network key of the convention (optional), e.g. newsletter or google
+     * @param string $content content (optional). With an ad network as channel pass the network's value from
+     *                        getPlatformConvention (networks[].values.content) to keep it; '' asks for none
+     * @param string $keyword keyword or term (optional). With an ad network as channel pass its value
+     *                        (networks[].values.term) to keep it; '' asks for none
+     * @param string $channel a channel key or ad network key of the convention (optional), e.g. newsletter or google;
+     *                        a link with ad placeholders ({keyword} and the like) can only be a full link (shortLink=0)
      * @param string $placement placement (optional)
      * @param bool $shortLink also make a short link (default 0)
      * @param bool $dynamicQr also make a dynamic QR code, needs shortLink (default 0)
@@ -302,7 +311,7 @@ class API extends \Piwik\Plugin\API
      * @param string $placement see previewPlatformLink
      * @param bool $shortLink see previewPlatformLink
      * @param bool $dynamicQr see previewPlatformLink
-     * @param string $note a note for the team, kept in this Matomo only (optional, at most 2000 characters)
+     * @param string $note a note for the team, kept in this Matomo only (optional, at most 1000 characters)
      * @param string $startDate first day of use, YYYY-MM-DD, kept in this Matomo only (optional)
      * @param string $endDate last day of use, YYYY-MM-DD, kept in this Matomo only (optional)
      * @return array{link: array, existed: bool} link: as getLink, with platform (id, campaignId, shortUrl, qr, appUrl);
@@ -355,9 +364,10 @@ class API extends \Piwik\Plugin\API
         if ($qr && !$short) {
             throw new InvalidInputException($this->messages()->invalidValue('dynamicQr', '1', ['0 without shortLink=1']));
         }
-        $values = array_filter([
-            'source' => trim($source), 'medium' => trim($medium), 'content' => trim($content), 'term' => trim($keyword),
-        ], static fn(string $v): bool => $v !== '');
+        // content and term go along also when empty: with an ad network as channel an empty value means none, not the
+        // network's default placeholder
+        $values = array_filter(['source' => trim($source), 'medium' => trim($medium)], static fn(string $v): bool => $v !== '')
+            + ['content' => trim($content), 'term' => trim($keyword)];
         $website = $this->platformWebsite($idSite);
 
         return [
@@ -473,24 +483,136 @@ class API extends \Piwik\Plugin\API
     }
 
     /**
-     * Lists the channel templates of the builder: each prefills source and medium for a kind of channel. A list of
-     * eight; Matomo's filter_limit (-1 = all) and filter_offset apply to it over HTTP.
+     * Lists the website's channel templates for the link builder: each prefills source and medium for a kind of channel.
+     * These are the shipped templates as the website's admins changed, hid or renamed them, followed by the website's own
+     * templates (addTemplate). While the builder is connected to Feinwerk Campaigns and the website belongs to a
+     * workspace website, the builder shows the workspace's channels and ad networks instead (getPlatformConvention);
+     * this method always answers the website's own templates. Matomo's filter_limit (-1 = all) and filter_offset apply
+     * to the list over HTTP.
      *
      * @param int $idSite website id (required)
-     * @return list<array{key: string, label: string, source: string, medium: string, sources: string[]}> key: stable id
-     *         (newsletter, social, paid_social, paid_search, display, partner, print, event); label: name in the
-     *         user's language; source: '' when the person picks one; sources: suggested sources
+     * @param int $includeHidden 1 = also the hidden templates, 0 = only the ones the builder shows (default 0)
+     * @return list<array{key: string, label: string, source: string, medium: string, sources: string[], builtIn: bool,
+     *         hidden: bool, changed: bool}> key: stable id (shipped: newsletter, social, paid_social, paid_search,
+     *         display, partner, print, event; own: own1, own2 ...); label: name in the user's language (an own
+     *         template's name as given); source: '' when the person picks one; sources: suggested sources; builtIn:
+     *         shipped (can be hidden, not deleted); hidden: not shown in the builder; changed: a shipped template whose
+     *         name or values differ from the shipped ones
      */
-    public function getTemplates($idSite = null): array
+    public function getTemplates($idSite = null, $includeHidden = 0): array
     {
         $idSite = $this->idSite($idSite);
         Piwik::checkUserHasViewAccess($idSite);
-        $templates = [];
-        foreach (Templates::defaults() as $template) {
-            $templates[] = ['key' => $template['key'], 'label' => Piwik::translate('FeinwerkCampaignManager_Template_' . $template['key'])]
-                + $template;
+        return $this->templateList($this->templates()->load($idSite), self::flag('includeHidden', $includeHidden));
+    }
+
+    /**
+     * Adds an own channel template to the website's link builder (after the others). Needs admin access to the website.
+     *
+     * @param int $idSite website id (required)
+     * @param string $label the template's name as the builder shows it, 1 to 40 characters (required)
+     * @param string $medium the medium it sets, 1 to 100 characters (required), e.g. paid
+     * @param string $source the source it sets, up to 100 characters; '' (default) = the person picks one per link
+     * @param string|string[] $sources suggested sources shown as one-click values, at most 12 of up to 100 characters:
+     *                                 a list (sources[]=a&sources[]=b) or one text split at commas and line breaks;
+     *                                 default none
+     * @return array{key: string, templates: list<array>} key: the new template's key (own1, own2 ...); templates: the
+     *         website's templates as getTemplates with includeHidden=1 answers them
+     */
+    public function addTemplate($idSite = null, $label = '', $medium = '', $source = '', $sources = ''): array
+    {
+        $idSite = $this->idSite($idSite);
+        Piwik::checkUserHasAdminAccess($idSite);
+        $set = $this->templates()->load($idSite);
+        try {
+            $key = $set->add(self::text('label', $label), self::text('medium', $medium), self::text('source', $source), self::sourceList($sources));
+        } catch (TemplateError $e) {
+            throw new InvalidInputException($this->messages()->templateError($e, $idSite));
         }
-        return $templates;
+        $this->templates()->save($idSite, $set);
+        return ['key' => $key, 'templates' => $this->templateList($set, true)];
+    }
+
+    /**
+     * Changes one channel template of the website's link builder: its name, values or suggestions, or hides or shows
+     * it. Parameters left out keep their value. Needs admin access to the website.
+     *
+     * @param int $idSite website id (required)
+     * @param string $key the template's key from getTemplates (required)
+     * @param string|null $label new name, up to 40 characters; '' gives a shipped template its own name back (an own
+     *                           template needs one); left out = unchanged
+     * @param string|null $medium new medium, 1 to 100 characters; left out = unchanged
+     * @param string|null $source new source, up to 100 characters, '' = the person picks one; left out = unchanged
+     * @param string|string[]|null $sources new suggested sources (replaces the list), as in addTemplate; '' = none;
+     *                                      left out = unchanged
+     * @param int|null $hidden 1 = hide in the builder, 0 = show; left out = unchanged
+     * @return array{templates: list<array>} the website's templates as getTemplates with includeHidden=1 answers them.
+     *         Two shown templates never set the same source and medium: such a change answers HTTP 400
+     */
+    public function updateTemplate($idSite = null, $key = '', $label = null, $medium = null, $source = null, $sources = null, $hidden = null): array
+    {
+        $idSite = $this->idSite($idSite);
+        Piwik::checkUserHasAdminAccess($idSite);
+        $key = self::templateKey($key);
+        $set = $this->templates()->load($idSite);
+        try {
+            $set->update(
+                $key,
+                $label === null ? null : self::text('label', $label),
+                $medium === null ? null : self::text('medium', $medium),
+                $source === null ? null : self::text('source', $source),
+                $sources === null ? null : self::sourceList($sources),
+                $hidden === null || $hidden === '' ? null : self::flag('hidden', $hidden)
+            );
+        } catch (TemplateError $e) {
+            throw $e->errorCode === 'not_found'
+                ? new NotFoundException($this->messages()->templateError($e, $idSite))
+                : new InvalidInputException($this->messages()->templateError($e, $idSite));
+        }
+        $this->templates()->save($idSite, $set);
+        return ['templates' => $this->templateList($set, true)];
+    }
+
+    /**
+     * Deletes an own channel template (addTemplate) of the website's link builder. Shipped templates cannot be deleted;
+     * hide them with updateTemplate. Needs admin access to the website.
+     *
+     * @param int $idSite website id (required)
+     * @param string $key the own template's key, e.g. own1 (required)
+     * @return array{templates: list<array>} the website's remaining templates as getTemplates with includeHidden=1
+     *         answers them
+     */
+    public function deleteTemplate($idSite = null, $key = ''): array
+    {
+        $idSite = $this->idSite($idSite);
+        Piwik::checkUserHasAdminAccess($idSite);
+        $key = self::templateKey($key);
+        $set = $this->templates()->load($idSite);
+        try {
+            $set->delete($key);
+        } catch (TemplateError $e) {
+            throw $e->errorCode === 'not_found'
+                ? new NotFoundException($this->messages()->templateError($e, $idSite))
+                : new InvalidInputException($this->messages()->templateError($e, $idSite));
+        }
+        $this->templates()->save($idSite, $set);
+        return ['templates' => $this->templateList($set, true)];
+    }
+
+    /**
+     * Resets the website's link builder templates to the shipped ones: changed names and values, hidden templates and
+     * own templates are gone. Needs admin access to the website. Saved links are not changed.
+     *
+     * @param int $idSite website id (required)
+     * @return array{templates: list<array>} the shipped templates as getTemplates with includeHidden=1 answers them
+     */
+    public function resetTemplates($idSite = null): array
+    {
+        $idSite = $this->idSite($idSite);
+        Piwik::checkUserHasAdminAccess($idSite);
+        $set = TemplateSet::shippedKeepingKeys($this->templates()->load($idSite));
+        $this->templates()->save($idSite, $set);
+        return ['templates' => $this->templateList($set, true)];
     }
 
     /**
@@ -1229,6 +1351,68 @@ class API extends \Piwik\Plugin\API
     private function context(): InstanceContext
     {
         return StaticContainer::get(InstanceContext::class);
+    }
+
+    /** @return list<array> templates as the API answers them, names translated */
+    private function templateList(TemplateSet $set, bool $includeHidden): array
+    {
+        $out = [];
+        foreach ($set->tiles($includeHidden) as $tile) {
+            $out[] = [
+                'key' => $tile['key'],
+                'label' => $tile['label'] !== '' ? $tile['label'] : Piwik::translate('FeinwerkCampaignManager_Template_' . $tile['key']),
+                'source' => $tile['source'],
+                'medium' => $tile['medium'],
+                'sources' => array_map('strval', $tile['sources']),
+                'builtIn' => $tile['builtIn'],
+                'hidden' => $tile['hidden'],
+                'changed' => $tile['changed'],
+            ];
+        }
+        return $out;
+    }
+
+    /** a text parameter: a list or an object answers HTTP 400 naming the parameter */
+    private static function text(string $param, $value): string
+    {
+        if ($value === null) {
+            return '';
+        }
+        if (!is_scalar($value)) {
+            throw new InvalidInputException((new Messages())->invalidValue($param, 'array', ['a text']));
+        }
+        return (string) $value;
+    }
+
+    /** the key parameter of the template methods: required, else HTTP 400 */
+    private static function templateKey($value): string
+    {
+        $key = trim(self::text('key', $value));
+        if ($key === '') {
+            throw new InvalidInputException(Piwik::translate('FeinwerkCampaignManager_ApiErrorRequired', ['key']));
+        }
+        return $key;
+    }
+
+    /**
+     * Suggested sources as a list: a list as given, or one text split at commas and line breaks.
+     *
+     * @return list<string>
+     */
+    private static function sourceList($value): array
+    {
+        if (is_array($value)) {
+            return array_values(array_map(fn($v) => is_scalar($v) ? (string) $v : '', $value));
+        }
+        if (!is_scalar($value)) {
+            return [];
+        }
+        return preg_split('/[,\r\n]+/', (string) $value) ?: [];
+    }
+
+    private function templates(): TemplateStore
+    {
+        return StaticContainer::get(TemplateStore::class);
     }
 
     private function messages(): Messages

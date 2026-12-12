@@ -17,7 +17,7 @@ use Piwik\Widget\WidgetConfig;
 use Piwik\Widget\WidgetsList;
 
 /**
- * The line under Matomo's own Campaign URL Builder (decision 7): on that page after Matomo's widget, wide (so Matomo's
+ * The line under Matomo's own Campaign URL Builder: on that page after Matomo's widget, wide (so Matomo's
  * builder keeps the full width), not offered as a dashboard widget, and its link opens this plugin's link builder for
  * the same website and period.
  *

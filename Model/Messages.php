@@ -11,10 +11,11 @@ namespace Piwik\Plugins\FeinwerkCampaignManager\Model;
 
 use Piwik\Piwik;
 use Piwik\Plugins\FeinwerkCampaignManager\Link\CheckedLink;
+use Piwik\Plugins\FeinwerkCampaignManager\Link\TemplateError;
 
 /**
  * The readable texts for the check codes and the API errors, in the user's language. API errors name the parameter,
- * the value and what is allowed (house rule for AI clients).
+ * the value and what is allowed.
  */
 class Messages
 {
@@ -104,6 +105,32 @@ class Messages
     }
 
     /** @param string[] $allowed */
+    /** a template change the rules refuse, as the API answers it */
+    public function templateError(TemplateError $e, int $idSite): string
+    {
+        $d = $e->details;
+        switch ($e->errorCode) {
+            case 'required':
+                return Piwik::translate('FeinwerkCampaignManager_ApiErrorRequired', [$e->param]);
+            case 'too_long':
+                return Piwik::translate('FeinwerkCampaignManager_ApiErrorTextTooLong', [$e->param, (string) ($d['max'] ?? '')]);
+            case 'too_many':
+                return $e->param === 'label'
+                    ? Piwik::translate('FeinwerkCampaignManager_ApiErrorTemplatesFull', [(string) $idSite, (string) ($d['max'] ?? '')])
+                    : Piwik::translate('FeinwerkCampaignManager_ApiErrorTooMany', [$e->param, (string) ($d['max'] ?? '')]);
+            case 'same_values':
+                $label = (string) ($d['label'] ?? '') !== '' ? (string) $d['label'] : Piwik::translate('FeinwerkCampaignManager_Template_' . ($d['key'] ?? ''));
+                return Piwik::translate('FeinwerkCampaignManager_ApiErrorTemplateSameValues', [$e->param, self::shorten($label), self::shorten((string) ($d['source'] ?? '')), self::shorten((string) ($d['medium'] ?? ''))]);
+            case 'comma':
+                return Piwik::translate('FeinwerkCampaignManager_ApiErrorNoComma', [$e->param, self::shorten((string) ($d['value'] ?? ''))]);
+            case 'not_found':
+                return Piwik::translate('FeinwerkCampaignManager_ApiErrorTemplateNotFound', [self::shorten((string) ($d['key'] ?? '')), (string) $idSite]);
+            case 'built_in':
+                return Piwik::translate('FeinwerkCampaignManager_ApiErrorTemplateBuiltIn', [(string) ($d['key'] ?? '')]);
+        }
+        return $e->getMessage();
+    }
+
     public function invalidValue(string $param, string $value, array $allowed): string
     {
         return Piwik::translate('FeinwerkCampaignManager_ApiErrorAllowedValues', [$param, self::shorten($value), implode(', ', $allowed)]);

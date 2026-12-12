@@ -17,8 +17,8 @@ use Piwik\Widget\Widget;
 use Piwik\Widget\WidgetConfig;
 
 /**
- * One line under Matomo's own Campaign URL Builder that leads to this plugin's link builder (Peter's decision 7 of
- * 2026-11-23: Matomo's builder stays and is linked, not hidden). Wide and ordered after Matomo's widget, so Matomo's
+ * One line under Matomo's own Campaign URL Builder that leads to this plugin's link builder (Matomo's
+ * builder stays and is linked, not hidden). Wide and ordered after Matomo's widget, so Matomo's
  * builder keeps the full width.
  */
 class GetUrlBuilderNote extends Widget

@@ -31,7 +31,11 @@
           </select>
         </div>
         <div class="fwcmp-toolbar__new">
-          <button type="button" class="btn" @click="openBuilder(0)">{{ tr('NewLink') }}</button>
+          <button
+            type="button"
+            class="btn fwcmp-primary"
+            @click="openBuilder(0)"
+          >{{ tr('NewLink') }}</button>
         </div>
       </div>
 
@@ -48,7 +52,7 @@
       </div>
       <Alert v-if="error" severity="danger">
         {{ error }}
-        <button type="button" class="btn-flat fwcmp-retry" @click="load()">
+        <button type="button" class="btn btn-outline fwcmp-retry" @click="load()">
           {{ tr('Retry') }}
         </button>
       </Alert>
@@ -56,14 +60,18 @@
       <div v-else-if="!loading && page && page.total === 0" class="fwcmp-empty">
         <template v-if="search || status !== 'active'">
           <p>{{ tr('NoLinksFound') }}</p>
-          <!-- the way out of an empty filter (R50 smaller) -->
-          <button type="button" class="btn-flat" @click="resetFilters">
+          <!-- the way out of an empty filter -->
+          <button type="button" class="btn btn-outline" @click="resetFilters">
             {{ tr('ResetFilters') }}
           </button>
         </template>
         <template v-else>
           <p>{{ tr('NoLinksYet') }}</p>
-          <button type="button" class="btn" @click="openBuilder(0)">{{ tr('OpenBuilder') }}</button>
+          <button
+            type="button"
+            class="btn fwcmp-primary"
+            @click="openBuilder(0)"
+          >{{ tr('OpenBuilder') }}</button>
         </template>
       </div>
 
@@ -104,7 +112,7 @@
                   class="fwcmp-table__note"
                   :title="link.note"
                 >{{ link.note }}</span>
-                <!-- made in Feinwerk Campaigns: its short link as a pill under the name (R51 D5);
+                <!-- made in Feinwerk Campaigns: its short link as a pill under the name;
                      QR code and the link there sit with the actions -->
                 <code
                   v-if="link.platform && link.platform.shortUrl"
@@ -122,7 +130,7 @@
               <td class="fwcmp-table__num">
                 <span class="fwcmp-table__numlabel">{{ tr('Visits') }}</span>
                 <template v-if="resultOf(link)">
-                  <span class="fwcmp-table__count">{{ number(resultOf(link).visits) }}</span>
+                  <span class="fwcmp-table__count">{{ count(link, 'visits') }}</span>
                   <span
                     v-if="basisShort(link)"
                     class="fwcmp-table__basis"
@@ -140,7 +148,7 @@
               <td class="fwcmp-table__num">
                 <span class="fwcmp-table__numlabel">{{ tr('Conversions') }}</span>
                 <span v-if="resultOf(link)" class="fwcmp-table__count">
-                  {{ number(resultOf(link).conversions) }}
+                  {{ count(link, 'conversions') }}
                 </span>
                 <span v-else-if="resultsFailed">-</span>
                 <span v-else class="fwcmp-table__loading" aria-hidden="true">…</span>
@@ -187,8 +195,8 @@
                 >{{ link.archived ? tr('Restore') : tr('Archive') }}</button>
               </td>
             </tr>
-            <!-- after copying a draft: an offer to mark it live, confirmed (Peter, 2026-11-25),
-                 under its row, also on a phone (R50 W4) -->
+            <!-- after copying a draft: an offer to mark it live, confirmed,
+                 under its row, also on a phone -->
             <tr v-if="sent && sent.idLink === link.idLink" class="fwcmp-sentrow">
               <td colspan="7">
                 <div class="fwcmp-notice" role="status">
@@ -210,11 +218,11 @@
                       <button
                         ref="sentYes"
                         type="button"
-                        class="btn"
+                        class="btn fwcmp-primary"
                         :disabled="busy === sent.idLink"
                         @click="markLive(sent.idLink)"
                       >{{ tr('MarkLiveYes') }}</button>
-                      <button type="button" class="btn-flat" @click="sent = null">
+                      <button type="button" class="btn btn-outline" @click="sent = null">
                         {{ tr('Cancel') }}
                       </button>
                     </template>
@@ -228,13 +236,13 @@
           <span>{{ tr('Showing', `${page.offset + 1}`, `${lastShown}`, `${page.total}`) }}</span>
           <button
             type="button"
-            class="btn-flat"
+            class="btn btn-outline"
             :disabled="page.offset === 0"
             @click="goTo(page.offset - limit)"
           >{{ tr('Previous') }}</button>
           <button
             type="button"
-            class="btn-flat"
+            class="btn btn-outline"
             :disabled="lastShown >= page.total"
             @click="goTo(page.offset + limit)"
           >{{ tr('Next') }}</button>
@@ -497,6 +505,11 @@ export default defineComponent({
     number(n: number): string {
       return new Intl.NumberFormat(lang()).format(n);
     },
+    /** visits or conversions of a link, formatted; empty while its results are not there */
+    count(link: Link, metric: 'visits' | 'conversions'): string {
+      const result = this.resultOf(link);
+      return result ? this.number(result[metric]) : '';
+    },
     /** search and status in the hash; empty or default values leave it */
     keepFilters() {
       MatomoUrl.updateHash({
@@ -518,10 +531,10 @@ export default defineComponent({
     details(link: Link): string {
       const parts: string[] = [];
       if (link.values.keyword) {
-        parts.push(`${this.tr('FieldKeyword')}: ${link.values.keyword}`);
+        parts.push(this.tr('LabelValue', this.tr('FieldKeyword'), link.values.keyword));
       }
       if (link.values.content) {
-        parts.push(`${this.tr('FieldContent')}: ${link.values.content}`);
+        parts.push(this.tr('LabelValue', this.tr('FieldContent'), link.values.content));
       }
       return parts.join(', ');
     },
@@ -550,7 +563,7 @@ export default defineComponent({
       }
       return this.copyFailed === link.idLink ? this.tr('CopyFailedShort') : this.tr('Copy');
     },
-    /** a link made in Feinwerk Campaigns is shared by its short link (Peter, 2026-11-26) */
+    /** a link made in Feinwerk Campaigns is shared by its short link */
     copyTarget(link: Link): string {
       return link.platform && link.platform.shortUrl ? link.platform.shortUrl : link.url;
     },

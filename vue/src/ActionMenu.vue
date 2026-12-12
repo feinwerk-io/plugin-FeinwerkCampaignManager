@@ -4,7 +4,7 @@
   @link    https://matomo.org
   @license https://www.gnu.org/licenses/gpl-3.0.html GPL v3 or later
 
-  A small "more actions" menu (UI review R50 D1: one primary action, the rest in a menu): a button
+  A small "more actions" menu (one primary action, the rest in a menu): a button
   with Matomo's "more" icon and a list of items, each a button or a link. Opens with click, Enter,
   Space or the down arrow; the arrow keys, Home and End move between the items; Escape and a click
   outside close it and return the focus to the button.
@@ -18,7 +18,6 @@
       aria-haspopup="true"
       :aria-expanded="open ? 'true' : 'false'"
       :aria-label="label"
-      :title="label"
       @click="toggle"
       @keydown.down.prevent="openAt(0)"
     ><span class="icon-more-horiz" aria-hidden="true" /></button>

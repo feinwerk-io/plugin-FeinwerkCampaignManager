@@ -18,7 +18,7 @@ use Piwik\Plugins\FeinwerkCampaignManager\Platform\PlatformService;
 
 /**
  * The connected workspace's campaigns of a site's website, keyed like the campaign details, for the overview and All
- * campaigns (Peter, 2026-11-26: "Q2 ja"). Standalone, or with the platform switched off, it makes no call; a failure
+ * campaigns. Standalone, or with the platform switched off, it makes no call; a failure
  * gives [] and is remembered FAILED_TTL seconds, so the pages show the local campaigns and never wait on the platform.
  * The anonymous user of a public site gets none: planned workspace campaigns are no public data, and its page views
  * reach no platform.

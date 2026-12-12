@@ -1,4 +1,4 @@
-{# The connect start (Controller::connectStart, contract §1.1): a form that sends the connect request to Feinwerk
+{# The connect start (Controller::connectStart): a form that sends the connect request to Feinwerk
    Campaigns by POST, so no e-mail address lands in a URL, log or referrer. It submits itself; the button stays for
    browsers without JavaScript. Matomo's page CSP has no form-action rule (checked at 5.0 and 6.0). #}
 {% extends 'admin.twig' %}
@@ -14,7 +14,7 @@
             {% for field in connectForm.fields %}
                 <input type="hidden" name="{{ field[0]|e('html_attr') }}" value="{{ field[1]|e('html_attr') }}">
             {% endfor %}
-            <button type="submit" class="btn">{{ 'FeinwerkCampaignManager_PlatformContinue'|translate }}</button>
+            <button type="submit" class="btn fwcmp-primary">{{ 'FeinwerkCampaignManager_PlatformContinue'|translate }}</button>
         </form>
     </div>
 </div>

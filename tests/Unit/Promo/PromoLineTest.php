@@ -125,7 +125,7 @@ class PromoLineTest extends TestCase
         self::assertSame([0, true], [$demo['dismissDays'], $demo['demo']]);
     }
 
-    /** Peter, 2026-11-11: "vermehrt": the connector message about every second time, the others in turn between. */
+    /** The connector message about every second time, the others in turn between. */
     public function test_the_connector_message_shows_about_every_second_time(): void
     {
         $candidates = ['campaigns', 'hosting', 'connector', 'sentinel'];
@@ -163,7 +163,7 @@ class PromoLineTest extends TestCase
             [$admin['url'], $admin['external'], $admin['note']]);
         self::assertSame('[FeinwerkCampaignManager_PromoConnectorLink]', $admin['link']);
 
-        // where this plugin's installer page is offered, the super user goes there (Peter, 2026-11-23: "Auf den Installer")
+        // where this plugin's installer page is offered, the super user goes there
         $installer = PromoLine::variables('connector', 'de', $translate, 'line', false, ['superUser' => true, 'marketplace' => true, 'installer' => true]);
         self::assertSame(['index.php?module=FeinwerkCampaignManager&action=connectorInstaller', false, ''],
             [$installer['url'], $installer['external'], $installer['note']]);
@@ -171,7 +171,7 @@ class PromoLineTest extends TestCase
         self::assertTrue($adminInstaller['external'], 'admins cannot use the installer');
     }
 
-    /** Matomo for WordPress (Peter, 2026-11-17: "Dort nicht werben"): no connector message there, in demo too. */
+    /** Matomo for WordPress: no connector message there, in demo too. */
     public function test_no_connector_message_inside_wordpress(): void
     {
         $nothing = static function (): bool {
@@ -189,7 +189,7 @@ class PromoLineTest extends TestCase
 
     /**
      * current()'s decisions, through lineFor(): WordPress and a super user without a usable Marketplace get no connector
-     * message (Peter, 2026-11-17), a super user with one the Marketplace link, an admin plugins.matomo.org plus the note
+     * message, a super user with one the Marketplace link, an admin plugins.matomo.org plus the note
      * who can install it.
      */
     public function test_the_line_for_each_kind_of_user(): void
@@ -223,7 +223,7 @@ class PromoLineTest extends TestCase
         }
     }
 
-    /** Campaign Manager's own change (decision 8): connected to the platform, no line advertises it */
+    /** Campaign Manager's own change: connected to the platform, no line advertises it */
     public function test_no_platform_line_once_connected(): void
     {
         $nothing = static function (): bool {
@@ -295,6 +295,28 @@ class PromoLineTest extends TestCase
         self::assertNull(PromoLine::choose([], 7));
     }
 
+    /**
+     * A paid plugin (PREFERRED 'campaigns', PREFERRED_ONLY true) shows no tip line once
+     * campaigns is not a candidate; a free plugin that prefers it (Campaign Score) rotates the others then.
+     */
+    public function test_a_paid_plugin_shows_only_its_preferred_message(): void
+    {
+        self::assertFalse(PromoLine::PREFERRED_ONLY, 'a free plugin');
+        $withCampaigns = ['campaigns', 'hosting', 'connector', 'sentinel'];
+        $without = ['hosting', 'connector', 'sentinel'];
+        for ($day = 0; $day < 6; $day++) {
+            self::assertSame('campaigns', PromoLine::choose($withCampaigns, $day, 'campaigns', true), 'paid, day ' . $day);
+            self::assertNull(PromoLine::choose($without, $day, 'campaigns', true), 'paid without campaigns, day ' . $day);
+            self::assertNull(PromoLine::choose(['hosting', 'capi', 'sentinel'], $day, 'campaigns', true), 'paid shop, day ' . $day);
+            self::assertSame('campaigns', PromoLine::choose($withCampaigns, $day, 'campaigns', false), 'free with a preference, day ' . $day);
+            self::assertContains(PromoLine::choose($without, $day, 'campaigns', false), $without, 'free with a preference rotates, day ' . $day);
+        }
+        self::assertSame('connector', PromoLine::choose($without, 0, 'campaigns', false));
+        self::assertSame('hosting', PromoLine::choose($without, 1, 'campaigns', false));
+        self::assertNull(PromoLine::choose([], 0, 'campaigns', true));
+        self::assertSame('hosting', PromoLine::choose(['hosting'], 0, null, true), 'without a preference the switch does nothing');
+    }
+
     public function test_link_in_the_users_language_with_only_the_campaign_parameters(): void
     {
         self::assertSame(
@@ -327,7 +349,7 @@ class PromoLineTest extends TestCase
         }
     }
 
-    /** Only the connector message has a short link for narrow lines (Peter, 2026-11-25: "Kurzer Linktext"). */
+    /** Only the connector message has a short link for narrow lines. */
     public function test_the_connector_message_has_a_short_link(): void
     {
         $translate = static function (string $key): string {
@@ -370,7 +392,7 @@ class PromoLineTest extends TestCase
 
     public function test_no_url_in_translations(): void
     {
-        // plugins on the Matomo Marketplace: URLs only in PHP (docs/promotions.md)
+        // plugins on the Matomo Marketplace: URLs only in PHP
         foreach (['en', 'de'] as $language) {
             $json = (string) file_get_contents(__DIR__ . '/../../../lang/' . $language . '.json');
             $this->assertStringNotContainsString('http', $json, $language);
@@ -385,10 +407,10 @@ class PromoLineTest extends TestCase
         });
     }
 
-    /** Every text of every message exists in both languages, without en or em dashes (house rule). */
+    /** Every text of every message exists in both languages, without en or em dashes. */
     public function test_texts_in_german_and_english(): void
     {
-        // no label key (PromoTip): this plugin has only the tip line, which shows no label (docs/footer.md)
+        // no label key (PromoTip): this plugin has only the tip line, which shows no label
         $keys = ['FeinwerkCampaignManager_PromoDismiss'];
         foreach (PromoLine::MESSAGES as $message) {
             $keys[] = $message['title'];
@@ -406,9 +428,9 @@ class PromoLineTest extends TestCase
     }
 
     /**
-     * Regression (kit release review 2026-11-20, PFR 0bbee14): without automatic updates (enable_auto_update = 0 or
-     * multi_server_environment) Matomo's Marketplace offers a ZIP download instead of Install, the case Peter ruled out
-     * ("Dann keine Nachricht"). The connector link into the Marketplace needs all four of Matomo's conditions.
+     * Regression: without automatic updates (enable_auto_update = 0 or
+     * multi_server_environment) Matomo's Marketplace offers a ZIP download instead of Install, the case that is left out
+     * (no message then). The connector link into the Marketplace needs all four of Matomo's conditions.
      */
     public function test_the_marketplace_counts_as_usable_only_where_matomo_offers_its_install_button(): void
     {

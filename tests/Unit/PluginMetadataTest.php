@@ -40,7 +40,7 @@ class PluginMetadataTest extends TestCase
         $this->assertSame(self::PLUGIN, $plugin['name']);
         $this->assertSame('GPL v3+', $plugin['license']);
         // listed on the Matomo Marketplace: the Plugin Website link is the store page with campaign parameters
-        // (/srv/feinwerk-worktrees/docs/marketplace-listings.md, Peter 2026-11-17); authors[].homepage stays feinwerk.io
+        // the authors' homepage stays feinwerk.io
         $this->assertSame(
             'https://plugins.feinwerk.io/en/plugins/FeinwerkCampaignManager?mtm_campaign=matomo-marketplace&mtm_source=FeinwerkCampaignManager',
             $plugin['homepage']
@@ -49,7 +49,7 @@ class PluginMetadataTest extends TestCase
             [['name' => 'Peter Boehlke, Feinwerk.io', 'email' => 'support@feinwerk.io', 'homepage' => 'https://feinwerk.io']],
             $plugin['authors']
         );
-        // one build for Matomo 5 and 6 (PluginLead's recommendation, 2026-11-20): never the key piwik, never <6.0.0
+        // one build for Matomo 5 and 6: never the key piwik, never <6.0.0
         $this->assertSame(['matomo' => '>=5.0.0,<7.0.0-b1', 'php' => '>=8.1.0'], $plugin['require']);
     }
 
