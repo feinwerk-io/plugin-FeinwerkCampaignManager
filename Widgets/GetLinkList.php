@@ -42,6 +42,8 @@ class GetLinkList extends Widget
         return $this->renderTemplate('linkList', [
             'idSite' => $idSite,
             'canWrite' => Piwik::isUserHasWriteAccess($idSite),
+            // where Matomo archives no segment on request, a segment's numbers wait for the archiving run
+            'segmentReports' => \Piwik\Container\StaticContainer::get(\Piwik\Plugins\FeinwerkCampaignManager\Model\InstanceContext::class)->segmentReportsOnRequest(),
             'feedback' => FeedbackSettings::forPage(),
             // the kit's tip line after the feedback row (admins and super users, never in embeds)
             'promo' => WidgetProps::promo($idSite),

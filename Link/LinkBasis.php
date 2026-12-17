@@ -37,13 +37,19 @@ final class LinkBasis
      */
     public static function of(string $campaign, string $keyword, string $linkId, bool $linkIdsCounted): self
     {
-        if ($linkIdsCounted && self::label($linkId) !== '') {
-            return new self(self::LINK_ID, self::label($linkId));
+        if ($linkIdsCounted && self::saved($linkId) !== '') {
+            return new self(self::LINK_ID, self::saved($linkId));
         }
-        if (self::label($keyword) !== '') {
-            return new self(self::CAMPAIGN_KEYWORD, self::pair(self::label($campaign), self::label($keyword)));
+        if (self::saved($keyword) !== '') {
+            return new self(self::CAMPAIGN_KEYWORD, self::pair(self::saved($campaign), self::saved($keyword)));
         }
-        return new self(self::CAMPAIGN, self::label($campaign));
+        return new self(self::CAMPAIGN, self::saved($campaign));
+    }
+
+    /** a saved value as the report row label it is found by (ReportLabel: the report decodes "+" and "%XX") */
+    public static function saved(string $value): string
+    {
+        return self::label(\Piwik\Plugins\FeinwerkCampaignManager\Campaign\ReportLabel::of($value));
     }
 
     /** A report label as links and reports are matched: cleaned and lower case (Matomo stores campaign values so) */

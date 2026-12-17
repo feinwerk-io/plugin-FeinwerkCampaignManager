@@ -172,7 +172,7 @@
       </button>
       <button
         type="button"
-        class="btn fwcmp-primary"
+        class="btn fwci-primary"
         :disabled="saving || checkingWorkspace || datesWrong || !!existingDetails"
         @click="saveDetails"
       >{{ toWorkspace ? tr('PlatformLinkCreate') : tr('SaveDetails') }}</button>
@@ -232,6 +232,8 @@ interface State {
   checkingWorkspace: boolean;
   /** counts the checks, so a late answer of an earlier opening is ignored */
   checkSeq: number;
+  /** counts the panel's openings: a save still on its way acts only on the opening it came from */
+  openSeq: number;
   /** connected, but Feinwerk Campaigns did not answer: saved here only, and said so */
   workspaceError: string;
   /** the value the workspace gave a campaign whose details failed here: a retry saves only those */
@@ -277,6 +279,7 @@ export default defineComponent({
       workspace: null,
       checkingWorkspace: false,
       checkSeq: 0,
+      openSeq: 0,
       workspaceError: '',
       createdParameter: '',
       valueError: '',
@@ -347,6 +350,8 @@ export default defineComponent({
       return translate(PREFIX + key, ...args);
     },
     start(row: CampaignRow | null) {
+      this.openSeq += 1;
+      this.saving = false;
       this.panelError = '';
       this.campaignMissing = false;
       this.existingSaved = null;
@@ -438,37 +443,49 @@ export default defineComponent({
       }
       this.campaignMissing = false;
       this.saving = true;
+      const seq = this.openSeq;
+      // the form as it is now: closing and opening the panel while this save runs replaces it
+      const form = { ...this.form };
       this.panelError = '';
       this.valueError = '';
       let request: Promise<{ campaign: CampaignDetails, existed: boolean }>;
       if (this.editingCampaign) {
-        request = updateCampaign(this.idSite, this.form)
+        request = updateCampaign(this.idSite, form)
           .then((campaign) => ({ campaign, existed: false }));
       } else if (this.toWorkspace) {
         // first in the workspace, then the details here under the value the workspace gave it;
         // after a half-finished save only the details are tried again
-        const value = this.form.campaign.trim();
+        const value = form.campaign.trim();
         const created = this.createdParameter
           ? Promise.resolve(this.createdParameter)
           : addPlatformCampaign(
             this.idSite,
-            this.form.name.trim() || value,
+            form.name.trim() || value,
             value,
-            this.form.startDate,
-            this.form.endDate,
+            form.startDate,
+            form.endDate,
           ).then((answer) => {
-            this.createdParameter = answer.campaign.parameter;
-            this.form.campaign = answer.campaign.parameter;
+            if (seq === this.openSeq) {
+              this.createdParameter = answer.campaign.parameter;
+              this.form.campaign = answer.campaign.parameter;
+            }
             return answer.campaign.parameter;
           });
         request = created.then((parameter) => addCampaign(this.idSite, {
-          ...this.form,
+          ...form,
           campaign: parameter,
         }));
       } else {
-        request = addCampaign(this.idSite, this.form);
+        request = addCampaign(this.idSite, form);
       }
       request.then((r) => {
+        if (seq !== this.openSeq) {
+          // the panel was closed and opened again meanwhile: only the list learns of the save
+          if (!r.existed) {
+            this.$emit('changed');
+          }
+          return;
+        }
         if (r.existed) {
           // nothing was saved: the value has details already; the panel stays with what was typed
           this.existingSaved = r.campaign;
@@ -477,6 +494,9 @@ export default defineComponent({
         this.$emit('update:open', false);
         this.$emit('changed');
       }).catch((e: Error) => {
+        if (seq !== this.openSeq) {
+          return;
+        }
         const { reason, text } = splitPlatformError(e && e.message ? plainText(e.message) : '');
         if (this.toWorkspace && this.createdParameter) {
           this.panelError = this.tr('CampaignCreatedInWorkspaceOnly', this.createdParameter, text);
@@ -491,7 +511,9 @@ export default defineComponent({
           this.panelError = text || this.tr('CampaignSaveFailed');
         }
       }).finally(() => {
-        this.saving = false;
+        if (seq === this.openSeq) {
+          this.saving = false;
+        }
       });
     },
     /** switches the panel to the saved details of the typed value (restored first if archived) */

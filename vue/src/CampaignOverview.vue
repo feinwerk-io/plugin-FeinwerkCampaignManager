@@ -16,12 +16,12 @@
         <button
           v-if="canWrite"
           type="button"
-          class="btn fwcmp-primary"
+          class="btn fwci-primary"
           @click="openPanel(null)"
         >{{ tr('NewCampaign') }}</button>
-        <!-- "New link" for those who can save one, as on every page -->
+        <!-- "New link" for everyone, as on every page: the builder also builds and copies links
+          for users who cannot save them -->
         <button
-          v-if="canWrite"
           type="button"
           class="btn btn-outline"
           @click="openBuilder('')"
@@ -105,7 +105,7 @@
       <div v-if="!showArchived" class="fwcmp-empty__actions">
         <button
           type="button"
-          class="btn fwcmp-primary"
+          class="btn fwci-primary"
           @click="openBuilder('')"
         >{{ tr('OpenBuilder') }}</button>
         <button
@@ -147,10 +147,11 @@
       <ul
         v-show="group.phase !== 'report' || reportOnlyOpen"
         :id="group.phase === 'report' ? 'fwcmp-reportonly-cards' : undefined"
+        :data-phase="group.phase"
         class="fwcmp-cards"
       >
         <li
-          v-for="row in group.rows"
+          v-for="row in shownRows(group)"
           :key="row.campaign"
           class="fwcmp-card"
         >
@@ -233,7 +234,6 @@
               @click="openPanel(row)"
             >{{ row.hasDetails ? tr('EditDetails') : tr('AddDetails') }}</button>
             <button
-              v-if="canWrite"
               type="button"
               class="fwcmp-action"
               :aria-label="tr('NewLinkFor', label(row))"
@@ -263,6 +263,14 @@
           </div>
         </li>
       </ul>
+      <button
+        v-if="shownRows(group).length < group.rows.length
+          && (group.phase !== 'report' || reportOnlyOpen)"
+        type="button"
+        class="btn btn-outline fwcmp-phase__more"
+        :aria-label="showAllLabel(group)"
+        @click="showAll(group.phase)"
+      >{{ tr('ShowAllCount', `${group.rows.length}`) }}</button>
     </section>
 
     <p class="fwcmp-overview__archived">
@@ -323,6 +331,8 @@ import scopeText from './scope';
 const PREFIX = 'FeinwerkCampaignManager_';
 const CATEGORY = 'FeinwerkCampaignManager_Campaigns';
 const PHASES: Phase[] = ['running', 'preparing', 'ended', 'archived'];
+/** cards per phase before "Show all (n)": hundreds of campaigns stay quick to read */
+const CARDS_PER_PHASE = 24;
 
 /** a newer load wins over a slower older one (switching to archived and back) */
 let overviewLoads = 0;
@@ -345,6 +355,10 @@ interface State {
   notice: { text: string, campaign: string, label: string, archived: boolean } | null;
   /** the user's choice for the report-only group; null: collapsed while planned campaigns exist */
   reportOnlyToggled: boolean | null;
+  /** phases whose cards are all shown (each shows CARDS_PER_PHASE at first) */
+  expanded: Record<string, boolean>;
+  /** the active list is empty while archived campaigns exist (asked only then) */
+  allArchived: boolean;
 }
 
 export default defineComponent({
@@ -380,6 +394,8 @@ export default defineComponent({
       panelRow: null,
       notice: null,
       reportOnlyToggled: null,
+      expanded: {},
+      allArchived: false,
     };
   },
   created() {
@@ -428,6 +444,9 @@ export default defineComponent({
       if (this.showArchived) {
         return this.tr('NoArchivedCampaigns');
       }
+      if (this.allArchived) {
+        return this.tr('AllCampaignsArchived');
+      }
       // links or details exist, only not in this period
       const used = this.checklist
         && this.checklist.items.some((i) => (i.key === 'saved_link' || i.key === 'campaign_details') && i.done);
@@ -439,6 +458,38 @@ export default defineComponent({
     },
   },
   methods: {
+    /**
+     * the cards a phase shows: the ones with a warning first (they need attention, and with no
+     * visits they would sort last), then the rest; the first CARDS_PER_PHASE until "Show all"
+     */
+    shownRows(group: { phase: string, rows: CampaignRow[] }): CampaignRow[] {
+      const ordered = [
+        ...group.rows.filter((r) => r.warnings.length > 0),
+        ...group.rows.filter((r) => r.warnings.length === 0),
+      ];
+      return this.expanded[group.phase] ? ordered : ordered.slice(0, CARDS_PER_PHASE);
+    },
+    /** "Running: Show all (30)": one name per phase for screen readers */
+    showAllLabel(group: { phase: string, rows: CampaignRow[] }): string | undefined {
+      if (group.phase === 'report') {
+        return undefined;
+      }
+      const phase = this.tr(`Phase_${group.phase}`);
+      return this.tr('LabelValue', phase, this.tr('ShowAllCount', `${group.rows.length}`));
+    },
+    /** shows every card of a phase; the focus goes to the first card that was hidden */
+    showAll(phase: string) {
+      this.expanded = { ...this.expanded, [phase]: true };
+      this.$nextTick(() => {
+        const list = this.$el.querySelector(`ul[data-phase="${phase}"]`) as HTMLElement | null;
+        const first = `li:nth-child(${CARDS_PER_PHASE + 1}) a`;
+        // card CARDS_PER_PHASE + 1: the first one beyond the cards shown at first
+        const link = list ? list.querySelector(first) as HTMLElement | null : null;
+        if (link) {
+          link.focus();
+        }
+      });
+    },
     statusKey,
     startUrl,
     tr(key: string, ...args: string[]): string {
@@ -480,10 +531,17 @@ export default defineComponent({
         ),
         fetchChecklist(this.idSite),
       ]).then(([rows, checklist]) => {
-        if (current === overviewLoads) {
-          this.rows = rows;
-          this.checklist = checklist;
+        if (current !== overviewLoads) {
+          return undefined;
         }
+        this.rows = rows;
+        this.checklist = checklist;
+        // the active list holds every campaign with details that is not archived: empty while
+        // details exist means they are all archived (the checklist counts archived ones too)
+        const details = checklist.items.find((i) => i.key === 'campaign_details');
+        this.allArchived = !this.showArchived && rows.length === 0
+          && !!details && details.count > 0;
+        return undefined;
       }).catch((e: Error) => {
         if (current === overviewLoads) {
           this.error = e && e.message ? plainText(e.message) : this.tr('LoadFailed');

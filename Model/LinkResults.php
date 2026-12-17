@@ -34,20 +34,25 @@ class LinkResults
         }
         $mcr = $this->context->isMcrActive();
         $bases = [];
+        $wanted = [];
         $withKeywords = false;
         $withLinkIds = false;
+        $withCampaigns = false;
         foreach ($rows as $row) {
             $basis = self::basis($row, $mcr);
             $bases[(int) $row['idlink']] = $basis;
+            $wanted[$basis->id()] = true;
             $withKeywords = $withKeywords || $basis->type === LinkBasis::CAMPAIGN_KEYWORD;
             $withLinkIds = $withLinkIds || $basis->type === LinkBasis::LINK_ID;
+            $withCampaigns = $withCampaigns || $basis->type !== LinkBasis::LINK_ID;
         }
 
         $shares = new LinkShares($this->dao->basisValues($idSite));
 
-        $numbers = $this->reports->campaigns($idSite, $period, $date, $segment, $withKeywords);
+        // each report only when a link on the page is counted by it
+        $numbers = $withCampaigns ? $this->reports->campaigns($idSite, $period, $date, $segment, $withKeywords, $wanted) : [];
         if ($withLinkIds) {
-            $numbers += $this->reports->linkIds($idSite, $period, $date, $segment);
+            $numbers += $this->reports->linkIds($idSite, $period, $date, $segment, $wanted);
         }
 
         $out = [];

@@ -141,8 +141,9 @@ The overview and Matomo's campaign report show the numbers per campaign; the lis
 
 **Draft, live, ended.** A new link is a draft: everything can change. It is live once you mark it live (in the link
 builder), once its first day of use is reached, or at the latest when Matomo counts its first visit (with a link ID the
-builder generated; with a typed link ID or by campaign only when no other saved link uses the same values and they had
-no visits in the 30 days before the link was saved). A live link keeps its target and campaign values, so its numbers stay together: the note and the days of use
+builder generated; with a typed link ID or by campaign only when no other saved link uses the same values, they had
+no visits in the 30 days before the link was saved, and the first visit comes within about two months of saving;
+otherwise mark the link live yourself). A live link keeps its target and campaign values, so its numbers stay together: the note and the days of use
 can still change, everything else goes into a new link (**Use the values for a new link**). After its last day of use it is ended.
 
 ### Campaigns › Data quality

@@ -174,15 +174,6 @@ class LinkDao
     }
 
     /**
-     * The values the website's active links use, per field, with how many links use each.
-     *
-     * @return array<string, array<string, int>> field key => [value => links], most used first
-     */
-    /**
-     * Active saved links with this link ID, other than the given link and the link with the given fingerprint (the same
-     * link saved again).
-     */
-    /**
      * Active platform links of this Matomo with a short link and with a QR code (all sites), for the admin page's
      * "in use" line near the trial end; one query.
      *
@@ -198,6 +189,10 @@ class LinkDao
         return ['shortLinks' => (int) ($row['short_links'] ?? 0), 'qrCodes' => (int) ($row['qr_codes'] ?? 0)];
     }
 
+    /**
+     * Active saved links with this link ID, other than the given link and the link with the given fingerprint (the same
+     * link saved again).
+     */
     public function countOthersWithId(int $idSite, string $campaignId, int $exceptIdLink, string $exceptFingerprint): int
     {
         return (int) Db::fetchOne(
@@ -207,6 +202,11 @@ class LinkDao
         );
     }
 
+    /**
+     * The values the website's active links use, per field, with how many links use each.
+     *
+     * @return array<string, array<string, int>> field key => [value => links], most used first
+     */
     public function knownValues(int $idSite): array
     {
         $rows = Db::fetchAll(
@@ -234,19 +234,16 @@ class LinkDao
     }
 
     /**
-     * Campaign, keyword and link ID of the website's active links (the newest KNOWN_VALUES_ROWS), to count how many
-     * links share one report row.
+     * Campaign, keyword and link ID of all the website's active links, to count how many links share one report row
+     * (no row limit: a link beyond it would be counted as alone). Not grouped in SQL: the columns' collation may take
+     * "küche" and "kuche" for one value, the reports do not.
      *
      * @return list<array{campaign: string, keyword: string, campaign_id: string}>
      */
     public function basisValues(int $idSite): array
     {
         return Db::fetchAll(
-            sprintf(
-                'SELECT campaign, keyword, campaign_id FROM %s WHERE idsite = ? AND archived_at IS NULL ORDER BY updated_at DESC LIMIT %d',
-                self::tableName(),
-                self::KNOWN_VALUES_ROWS
-            ),
+            sprintf('SELECT campaign, keyword, campaign_id FROM %s WHERE idsite = ? AND archived_at IS NULL', self::tableName()),
             [$idSite]
         );
     }

@@ -106,9 +106,10 @@ class Client
     }
 
     /**
-     * The QR code file of a link with a dynamic QR code (GET /links/{id}/qr).
+     * The QR code file of a link with a dynamic QR code (GET /links/{id}/qr). The controller sends it with its own
+     * content type per format, never the platform's.
      *
-     * @return array{body: string, contentType: string}
+     * @return array{body: string}
      */
     public function qr(string $token, string $linkId, string $format): array
     {
@@ -122,13 +123,7 @@ class Client
             Answer::read($result['status'], $result['headers'], $result['body'], $result['error']);
             throw new PlatformError(PlatformError::BAD_ANSWER, $result['status']);
         }
-        $type = '';
-        foreach ($result['headers'] as $name => $value) {
-            if (strtolower((string) $name) === 'content-type') {
-                $type = is_array($value) ? (string) reset($value) : (string) $value;
-            }
-        }
-        return ['body' => $result['body'], 'contentType' => $type];
+        return ['body' => $result['body']];
     }
 
     /** revokes the token on the platform (DELETE /connection) */

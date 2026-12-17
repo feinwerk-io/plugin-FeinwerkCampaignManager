@@ -24,7 +24,7 @@ Yes. Administrators of a website open Edit templates in the link builder. They r
 
 __What do draft, live and ended mean?__
 
-A new link is a draft and can change freely. It is live once you mark it live, its first day of use is reached or Matomo counts its first visit; from then on its target and campaign values stay, so its numbers stay comparable. After its last day of use it is ended.
+A new link is a draft and can change freely. It is live once you mark it live, its first day of use is reached or Matomo counts its first visit; from then on its target and campaign values stay, so its numbers stay comparable. A draft counted by its campaign or by a link ID you typed goes live by its first visit only when that visit comes within about two months of saving; otherwise mark it live yourself. After its last day of use it is ended.
 
 __Where is my data stored?__
 

@@ -65,7 +65,7 @@
       <button
         ref="yes"
         type="button"
-        class="btn fwcmp-primary"
+        class="btn fwci-primary"
         :class="{ 'fwcmp-btn--busy': store.creatingCampaign }"
         :aria-disabled="store.creatingCampaign ? 'true' : 'false'"
         @click="create"

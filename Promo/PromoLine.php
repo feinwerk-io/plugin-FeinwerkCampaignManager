@@ -15,7 +15,6 @@ use Piwik\Container\StaticContainer;
 use Piwik\Piwik;
 use Piwik\Plugin\Manager as PluginManager;
 use Piwik\Plugins\FeinwerkCampaignManager\ConnectorInstaller\ConnectorInstaller;
-use Piwik\Plugins\FeinwerkCampaignManager\Platform\Connection;
 use Piwik\Site;
 use Piwik\Translation\Translator;
 
@@ -231,7 +230,8 @@ final class PromoLine
             $isActivated = $isActivated ?? static function (): bool {
                 return PluginManager::getInstance()->isPluginActivated(self::CONNECTOR);
             };
-            if (!class_exists($class) || !method_exists($class, 'areEnabled') || !$isActivated()) {
+            // activated first: a deactivated connector's class is not even loaded
+            if (!$isActivated() || !class_exists($class) || !method_exists($class, 'areEnabled')) {
                 return null;
             }
             return static function () use ($class): bool {
@@ -493,7 +493,8 @@ final class PromoLine
                 'marketplace' => $superUser && self::marketplaceUsable(),
                 'installer' => $superUser
                     && ConnectorInstaller::decide(ConnectorInstaller::environment()) !== ConnectorInstaller::HIDDEN,
-                'connected' => Connection::isConnected(),
+                // once connected, whatever the connection's state now (expired, lost, removed)
+                'connected' => (new \Piwik\Plugins\FeinwerkCampaignManager\Platform\Store())->connectedOnce(),
             ],
             [self::class, 'isInstalled'],
             [Piwik::class, 'translate'],
@@ -514,7 +515,7 @@ final class PromoLine
     public static function lineFor(array $env, callable $isInstalled, callable $translate, string $language): ?array
     {
         $candidates = self::candidates($isInstalled, $env['ecommerce'], $env['demo'], $env['wordpress']);
-        // Campaign Manager's own change to the kit: once this Matomo is connected to the
+        // Campaign Manager's own change to the kit: once this Matomo has been connected to the
         // Feinwerk Campaigns platform, no line advertises the platform
         if (!empty($env['connected'])) {
             $candidates = array_values(array_diff($candidates, [self::CAMPAIGNS_MESSAGE]));

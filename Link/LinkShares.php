@@ -20,20 +20,22 @@ final class LinkShares
     private $counts = [];
 
     /**
-     * @param iterable<array{campaign: string, keyword: string, campaign_id: string}> $links the website's active links
+     * @param iterable<array{campaign: string, keyword: string, campaign_id: string, links?: int}> $links the website's
+     *        active links, or each distinct triple with its number of links
      */
     public function __construct(iterable $links)
     {
         foreach ($links as $link) {
-            $campaign = LinkBasis::label((string) $link['campaign']);
-            $keyword = LinkBasis::label((string) $link['keyword']);
-            $id = LinkBasis::label((string) $link['campaign_id']);
-            $this->add(LinkBasis::CAMPAIGN . ':' . $campaign);
+            $n = (int) ($link['links'] ?? 1);
+            $campaign = LinkBasis::saved((string) $link['campaign']);
+            $keyword = LinkBasis::saved((string) $link['keyword']);
+            $id = LinkBasis::saved((string) $link['campaign_id']);
+            $this->add(LinkBasis::CAMPAIGN . ':' . $campaign, $n);
             if ($keyword !== '') {
-                $this->add(LinkBasis::CAMPAIGN_KEYWORD . ':' . LinkBasis::pair($campaign, $keyword));
+                $this->add(LinkBasis::CAMPAIGN_KEYWORD . ':' . LinkBasis::pair($campaign, $keyword), $n);
             }
             if ($id !== '') {
-                $this->add(LinkBasis::LINK_ID . ':' . $id);
+                $this->add(LinkBasis::LINK_ID . ':' . $id, $n);
             }
         }
     }
@@ -44,8 +46,8 @@ final class LinkShares
         return $this->counts[$basis->id()] ?? 0;
     }
 
-    private function add(string $id): void
+    private function add(string $id, int $n): void
     {
-        $this->counts[$id] = ($this->counts[$id] ?? 0) + 1;
+        $this->counts[$id] = ($this->counts[$id] ?? 0) + $n;
     }
 }

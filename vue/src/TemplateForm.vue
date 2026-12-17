@@ -23,7 +23,7 @@
       <span>{{ questionText }}</span>
       <button
         type="button"
-        class="btn fwcmp-primary"
+        class="btn fwci-primary"
         :disabled="busy"
         @click="$emit('answer', true)"
       >{{ tr(question === 'delete' ? 'TemplateDelete' : 'TemplateDiscardYes') }}</button>
@@ -37,7 +37,7 @@
     <div v-else class="fwcmp-tpl__formactions">
       <button
         type="submit"
-        class="btn fwcmp-primary"
+        class="btn fwci-primary"
         :disabled="busy"
       >{{ tr(isNew ? 'TemplateAdd' : 'TemplateSave') }}</button>
       <button type="button" class="btn btn-outline" :disabled="busy" @click="$emit('cancel')">

@@ -36,19 +36,33 @@ final class Overview
     ];
 
     /**
-     * The days to read from Matomo: the last RECENT_DAYS, widened to the earliest start of a non-archived campaign that
-     * has begun, but never more than MAX_DAYS back.
+     * The days to read from Matomo: the last RECENT_DAYS, widened to the earliest start of a campaign shown that still
+     * needs its earlier days (running, for its warning and goal; ended with a goal and an end inside the readable days,
+     * for its goal), but never more than MAX_DAYS back. Archived campaigns count only where they are shown (status
+     * archived or all), so the active overview does not pay for them. The workspace's dates stand in where the details
+     * have none, as in build().
      *
      * @param array<string, array> $details key => details
+     * @param array<string, array> $workspace key => workspace campaign, see build()
+     * @param string $status active, archived or all: the campaigns the page shows
      * @return array{0: string, 1: string} from, to (YYYY-MM-DD)
      */
-    public static function window(array $details, string $today): array
+    public static function window(array $details, string $today, array $workspace = [], string $status = 'active'): array
     {
         $from = self::addDays($today, -(self::RECENT_DAYS - 1));
         $cap = self::addDays($today, -(self::MAX_DAYS - 1));
-        foreach ($details as $d) {
+        foreach (array_keys($details + $workspace) as $key) {
+            $d = self::withWorkspace($details[$key] ?? null, $workspace[$key] ?? null);
             $start = $d['startDate'] ?? null;
-            if (empty($d['archived']) && $start !== null && $start <= $today && $start < $from) {
+            $archived = !empty($d['archived']);
+            $shown = $status === 'all' || ($status === 'archived') === $archived;
+            if (!$shown || $start === null || $start > $today || $start >= $from) {
+                continue;
+            }
+            $end = $d['endDate'] ?? null;
+            $running = $end === null || $end >= $today;
+            $hasGoal = ($d['goalMetric'] ?? 'none') !== 'none' && ($d['goalTarget'] ?? null) !== null;
+            if ($running || ($hasGoal && $end >= $cap)) {
                 $from = $start;
             }
         }
@@ -69,7 +83,7 @@ final class Overview
      */
     public static function build(array $details, array $links, array $period, array $daily, string $today, string $status, array $linkStates = [], array $workspace = []): array
     {
-        [$from] = self::window($details, $today);
+        [$from] = self::window($details, $today, $workspace, $status);
         $recentFrom = self::addDays($today, -(self::RECENT_DAYS - 1));
 
         $keys = [];
@@ -86,9 +100,18 @@ final class Overview
                 $keys[(string) $key] = 'links';
             }
         }
+        // a saved value is found in the reports under the label Matomo shows ("summer+sale" as "summer sale")
+        $reportKeyOf = [];
+        foreach (array_keys($keys) as $key) {
+            $reported = self::reportKey((string) $key);
+            if ($reported !== (string) $key && !isset($keys[$reported])) {
+                $reportKeyOf[(string) $key] = $reported;
+            }
+        }
+        $aliased = array_flip($reportKeyOf);
         $reportOnly = [];
         foreach ($period as $key => $numbers) {
-            if (!isset($keys[(string) $key]) && $numbers['visits'] > 0) {
+            if (!isset($keys[(string) $key]) && !isset($aliased[(string) $key]) && $numbers['visits'] > 0) {
                 $reportOnly[(string) $key] = $numbers['visits'];
             }
         }
@@ -107,17 +130,18 @@ final class Overview
             if (($status === 'active' && $archived) || ($status === 'archived' && !$archived)) {
                 continue;
             }
-            $recentVisits = self::sum($daily, $key, $recentFrom, $today, 'visits', null);
+            $rk = $reportKeyOf[$key] ?? $key;
+            $recentVisits = self::sum($daily, $rk, $recentFrom, $today, 'visits', null);
             // a workspace campaign stands where its status in the workspace puts it; archived details here still win
             $phase = $w !== null && isset(self::WORKSPACE_PHASES[$w['status']]) && !$archived
                 ? self::WORKSPACE_PHASES[$w['status']]
                 : Phase::of($d, $today, $recentVisits, (int) ($links[$key] ?? 0));
-            $p = $period[$key] ?? ['visits' => 0, 'conversions' => 0, 'revenue' => 0.0];
+            $p = $period[$rk] ?? ['visits' => 0, 'conversions' => 0, 'revenue' => 0.0];
 
             $warnings = [];
             $start = $d['startDate'] ?? null;
             if ($phase === Phase::RUNNING && $start !== null && $start <= self::addDays($today, -self::QUIET_DAYS)
-                && self::sum($daily, $key, max($start, $from), $today, 'visits', null) === 0
+                && self::sum($daily, $rk, max($start, $from), $today, 'visits', null) === 0
             ) {
                 $warnings[] = 'no_visits_since_start';
             }
@@ -135,7 +159,7 @@ final class Overview
                 'notes' => $d['notes'] ?? null,
                 'period' => ['visits' => (int) $p['visits'], 'conversions' => (int) $p['conversions'], 'revenue' => round((float) $p['revenue'], 2)],
                 'recentVisits' => $recentVisits,
-                'goal' => $local !== null ? self::goal($d, $daily, $key, $from, $today) : null,
+                'goal' => $local !== null ? self::goal($d, $daily, $rk, $from, $today) : null,
                 'warnings' => $warnings,
                 'platform' => $w === null ? null : ['id' => $w['id'], 'name' => $w['name'], 'status' => $w['status'], 'appUrl' => $w['appUrl']],
             ];
@@ -167,8 +191,11 @@ final class Overview
         return $local;
     }
 
-    /** goal progress from the start (or the window's first day) to the end or today; null without a goal or start */
-    private static function goal(array $d, array $daily, string $key, string $from, string $today): ?array
+    /**
+     * goal progress from the start (or the window's first day) to the end or today; null without a goal or start, and
+     * when the campaign ended before the first readable day (no number could stand for its result)
+     */
+    public static function goal(array $d, array $daily, string $key, string $from, string $today): ?array
     {
         $metric = $d['goalMetric'] ?? 'none';
         $target = $d['goalTarget'] ?? null;
@@ -179,6 +206,9 @@ final class Overview
         $end = $d['endDate'] ?? null;
         $to = $end !== null && $end < $today ? $end : $today;
         $countFrom = max($start, $from);
+        if ($countFrom > $to) {
+            return null;
+        }
         $idGoal = isset($d['idGoal']) ? (int) $d['idGoal'] : null;
         $value = round((float) self::sum($daily, $key, $countFrom, $to, $metric, $idGoal), 2);
         return [
@@ -212,6 +242,12 @@ final class Overview
             }
         }
         return $sum;
+    }
+
+    /** the key under which Matomo's reports count a saved campaign value (ReportLabel) */
+    public static function reportKey(string $key): string
+    {
+        return CampaignKey::of(ReportLabel::of($key));
     }
 
     public static function addDays(string $date, int $days): string

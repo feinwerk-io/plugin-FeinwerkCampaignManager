@@ -588,6 +588,10 @@
         "TemplateDiscardYes": "Abandonner",
         "TemplateKeepEditing": "Continuer la modification",
         "TemplateDeleteThis": "Supprimer ce modèle",
-        "PlaceholdersRemove": "Retirer les espaces réservés"
+        "PlaceholdersRemove": "Retirer les espaces réservés",
+        "ShowAllCount": "Tout afficher (%s)",
+        "PlatformRevokeNotConfirmed": "Déconnecté ici. Feinwerk Campaigns n'a pas confirmé la déconnexion. Veuillez donc aussi supprimer la connexion là-bas, dans les paramètres de votre espace de travail.",
+        "AllCampaignsArchived": "Toutes les campagnes de ce site web sont archivées. Vous les trouvez sous « Afficher les campagnes archivées ».",
+        "ResultsSegmentNotProcessed": "Matomo ne compte les chiffres d'un segment qu'une fois le segment traité. D'ici là, les liens peuvent afficher 0 pour ce segment."
     }
 }

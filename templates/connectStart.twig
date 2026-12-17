@@ -14,7 +14,7 @@
             {% for field in connectForm.fields %}
                 <input type="hidden" name="{{ field[0]|e('html_attr') }}" value="{{ field[1]|e('html_attr') }}">
             {% endfor %}
-            <button type="submit" class="btn fwcmp-primary">{{ 'FeinwerkCampaignManager_PlatformContinue'|translate }}</button>
+            <button type="submit" class="btn fwci-primary">{{ 'FeinwerkCampaignManager_PlatformContinue'|translate }}</button>
         </form>
     </div>
 </div>

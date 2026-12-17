@@ -89,11 +89,24 @@ class API extends \Piwik\Plugin\API
      *         the platform was last asked (Y-m-d H:i:s UTC); promote: whether the pages show this user what the
      *         connection adds (not connected, a user with admin access, Feinwerk promotions on); moreUrl: the
      *         platform's page about it, only with promote; inUse: this Matomo's active platform links with a short
-     *         link and with a QR code (super users, connected only)
+     *         link and with a QR code (super users, connected, withUsage=1 only); the anonymous user of a public site
+     *         gets only mode and nothing about the workspace
+     * @param int $withUsage 1 = also count inUse (the admin page), 0 = without (default 0)
      */
-    public function getConnectionStatus(): array
+    public function getConnectionStatus($withUsage = 0): array
     {
         Piwik::checkUserHasSomeViewAccess();
+        $withUsage = self::flag('withUsage', $withUsage);
+        if (Piwik::isUserIsAnonymous()) {
+            // planned workspace campaigns are no public data, and the anonymous user's page views reach no platform
+            $mode = !PlatformConfig::enabled() ? 'disabled' : (\Piwik\Plugins\FeinwerkCampaignManager\Platform\Connection::isConnected() ? 'connected' : 'standalone');
+            return [
+                'mode' => $mode, 'connected' => false, 'state' => 'unknown', 'reason' => $mode === 'disabled' ? 'platform_disabled' : '',
+                'workspace' => null, 'person' => null, 'trial' => null, 'canBuy' => false, 'links' => ['app' => null, 'buy' => null],
+                'features' => ['shortLinks' => false, 'qrCodes' => false], 'canConnect' => false, 'connectUrl' => null,
+                'checkedAt' => '', 'promote' => false, 'moreUrl' => null, 'inUse' => null,
+            ];
+        }
         $lang = self::userLanguage() === 'de' ? 'de' : 'en';
         $status = StaticContainer::get(PlatformService::class)->status($lang, Date::now()->getDatetime());
         $superUser = Piwik::hasUserSuperUserAccess();
@@ -119,7 +132,7 @@ class API extends \Piwik\Plugin\API
             'promote' => $promote,
             // the landing page's section for Campaign Manager users
             'moreUrl' => $promote ? \Piwik\Plugins\FeinwerkCampaignManager\Promo\PromoLine::url('campaigns', self::userLanguage()) . '#campaign-manager' : null,
-            'inUse' => $superUser && $status['mode'] === 'connected' ? (new \Piwik\Plugins\FeinwerkCampaignManager\Dao\LinkDao())->countPlatformInUse() : null,
+            'inUse' => $withUsage && $superUser && $status['mode'] === 'connected' ? (new \Piwik\Plugins\FeinwerkCampaignManager\Dao\LinkDao())->countPlatformInUse() : null,
         ];
     }
 
@@ -127,14 +140,17 @@ class API extends \Piwik\Plugin\API
      * Ends the connection to Feinwerk Campaigns: revokes the token on the platform (when it answers) and removes it
      * from this Matomo in any case. Saved links and campaign details stay. Super users only.
      *
-     * @return array the connection status afterwards, as getConnectionStatus
+     * @return array the connection status afterwards, as getConnectionStatus, plus revoked: true when nothing is
+     *               left on the platform (it confirmed the revoke, it no longer knows the token, or there was no
+     *               connection); false when it did not answer or refused (then remove the connection in Feinwerk
+     *               Campaigns, workspace settings, card Matomo-Plugin)
      */
     public function disconnectPlatform(): array
     {
         Piwik::checkUserHasSuperUserAccess();
-        StaticContainer::get(PlatformService::class)->disconnect();
+        $revoked = StaticContainer::get(PlatformService::class)->disconnect();
 
-        return $this->getConnectionStatus();
+        return $this->getConnectionStatus() + ['revoked' => $revoked];
     }
 
     /**
@@ -208,6 +224,7 @@ class API extends \Piwik\Plugin\API
      */
     public function getPlatformCampaigns($idSite = null, string $query = '', $limit = 20): array
     {
+        self::utf8(__FUNCTION__, func_get_args());
         $idSite = $this->idSite($idSite);
         // write access, like the builder that uses it: each call reaches the platform on the connection's rate limit
         Piwik::checkUserHasWriteAccess($idSite);
@@ -237,6 +254,7 @@ class API extends \Piwik\Plugin\API
      */
     public function addPlatformCampaign($idSite = null, string $name = '', string $parameter = '', string $startDate = '', string $endDate = ''): array
     {
+        self::utf8(__FUNCTION__, func_get_args());
         $idSite = $this->idSite($idSite);
         Piwik::checkUserHasWriteAccess($idSite);
         $name = trim($name);
@@ -284,6 +302,7 @@ class API extends \Piwik\Plugin\API
      */
     public function previewPlatformLink($idSite = null, string $targetUrl = '', string $platformCampaignId = '', string $source = '', string $medium = '', string $content = '', string $keyword = '', string $channel = '', string $placement = '', $shortLink = 0, $dynamicQr = 0): array
     {
+        self::utf8(__FUNCTION__, func_get_args());
         $idSite = $this->idSite($idSite);
         // write access, like the builder that uses it: each call reaches the platform on the connection's rate limit
         Piwik::checkUserHasWriteAccess($idSite);
@@ -319,6 +338,7 @@ class API extends \Piwik\Plugin\API
      */
     public function addPlatformLink($idSite = null, string $targetUrl = '', string $platformCampaignId = '', string $source = '', string $medium = '', string $content = '', string $keyword = '', string $channel = '', string $placement = '', $shortLink = 0, $dynamicQr = 0, string $note = '', string $startDate = '', string $endDate = ''): array
     {
+        self::utf8(__FUNCTION__, func_get_args());
         $idSite = $this->idSite($idSite);
         Piwik::checkUserHasWriteAccess($idSite);
         $service = StaticContainer::get(PlatformService::class);
@@ -521,6 +541,7 @@ class API extends \Piwik\Plugin\API
      */
     public function addTemplate($idSite = null, $label = '', $medium = '', $source = '', $sources = ''): array
     {
+        self::utf8(__FUNCTION__, func_get_args());
         $idSite = $this->idSite($idSite);
         Piwik::checkUserHasAdminAccess($idSite);
         $set = $this->templates()->load($idSite);
@@ -551,6 +572,7 @@ class API extends \Piwik\Plugin\API
      */
     public function updateTemplate($idSite = null, $key = '', $label = null, $medium = null, $source = null, $sources = null, $hidden = null): array
     {
+        self::utf8(__FUNCTION__, func_get_args());
         $idSite = $this->idSite($idSite);
         Piwik::checkUserHasAdminAccess($idSite);
         $key = self::templateKey($key);
@@ -639,7 +661,8 @@ class API extends \Piwik\Plugin\API
      *               campaignIdOnSave: bool}
      *         url: the link, null while there are errors; values: the cleaned values that would be saved; errors (block
      *         saving): required, too_long, invalid_url, unsupported_scheme, has_campaign_parameters; warnings (saving
-     *         is fine): host_not_in_site, near_duplicate, not_read; existingIdLink: the saved link with the same URL;
+     *         is fine): host_not_in_site, near_duplicate, not_read, id_in_use (a typed link ID another saved link
+     *         carries; details: value, links); existingIdLink: the saved link with the same URL;
      *         campaignIdOnSave: whether addLink will add a generated link ID
      */
     public function previewLink(
@@ -656,6 +679,7 @@ class API extends \Piwik\Plugin\API
         string $placement = '',
         $idLink = null
     ): array {
+        self::utf8(__FUNCTION__, func_get_args());
         $idSite = $this->idSite($idSite);
         Piwik::checkUserHasViewAccess($idSite);
         $idLink = $idLink === null || $idLink === '' ? 0 : $this->intParam('idLink', $idLink, 1, PHP_INT_MAX);
@@ -716,6 +740,7 @@ class API extends \Piwik\Plugin\API
         string $endDate = '',
         string $note = ''
     ): array {
+        self::utf8(__FUNCTION__, func_get_args());
         $idSite = $this->idSite($idSite);
         Piwik::checkUserHasWriteAccess($idSite);
         $result = $this->service()->add(
@@ -779,6 +804,7 @@ class API extends \Piwik\Plugin\API
         ?string $endDate = null,
         ?string $note = null
     ): array {
+        self::utf8(__FUNCTION__, func_get_args());
         $idSite = $this->idSite($idSite);
         Piwik::checkUserHasWriteAccess($idSite);
         $idLink = $this->intParam('idLink', $idLink, 1, PHP_INT_MAX);
@@ -846,7 +872,9 @@ class API extends \Piwik\Plugin\API
      *               recorded as live (null while live only by its start date); liveSince: the website's day it went
      *               live (YYYY-MM-DD); liveReason: manual (marked live), start (first day of use reached) or visit (first
      *               visit counted), null for a draft; times in ISO 8601 UTC. Reading a draft whose first visit Matomo has
-     *               counted marks it live
+     *               counted marks it live (reads look at a draft at most every 10 minutes; updateLink always looks). A
+     *               draft with a typed link ID or counted by its campaign goes live this way only when its first visit
+     *               comes within about two months of saving; otherwise mark it live with markLinkLive
      */
     public function getLink($idSite = null, $idLink = null): array
     {
@@ -889,6 +917,7 @@ class API extends \Piwik\Plugin\API
      */
     public function getLinks($idSite = null, string $status = 'active', string $search = '', $limit = 100, $offset = 0, $idLink = null): array
     {
+        self::utf8(__FUNCTION__, func_get_args());
         $idSite = $this->idSite($idSite);
         Piwik::checkUserHasViewAccess($idSite);
         $status = trim($status);
@@ -919,8 +948,9 @@ class API extends \Piwik\Plugin\API
      * @param int $idSite website id (required)
      * @param string $period day, week, month, year or range (required), as in Matomo's reports
      * @param string $date the date of the period, as in Matomo's reports (e.g. today, 2026-11-01, or
-     *                     2026-11-01,2026-11-30 for a range) (required)
-     * @param string $segment a Matomo segment (optional, all visits when empty)
+     *                     2026-11-01,2026-11-30 for a range) (required); one period: a list of dates (last30, or two
+     *                     dates without period=range) answers HTTP 400
+     * @param string $segment a Matomo segment (optional, all visits when empty; one Matomo does not know: HTTP 400)
      * @param string $status active (default), archived or all, as in getLinks
      * @param string $search as in getLinks
      * @param int $limit links per page, 1 to 500, default 100
@@ -934,12 +964,14 @@ class API extends \Piwik\Plugin\API
      */
     public function getLinkResults($idSite = null, string $period = '', string $date = '', string $segment = '', string $status = 'active', string $search = '', $limit = 100, $offset = 0, $idLink = null): array
     {
+        self::utf8(__FUNCTION__, func_get_args());
         $idSite = $this->idSite($idSite);
         Piwik::checkUserHasViewAccess($idSite);
         // Matomo 6 no longer trims request parameters: words compared with a list or passed on are trimmed here
         [$period, $date, $segment] = [trim($period), trim($date), trim($segment)];
         $status = trim($status);
         $this->checkPeriod($idSite, $period, $date);
+        $this->checkSegment($idSite, $segment);
         if (!in_array($status, LinkService::STATUSES, true)) {
             throw new InvalidInputException($this->messages()->invalidValue('status', $status, LinkService::STATUSES));
         }
@@ -966,6 +998,7 @@ class API extends \Piwik\Plugin\API
      */
     public function getSuggestions($idSite = null, string $field = '', string $query = '', $limit = 20): array
     {
+        self::utf8(__FUNCTION__, func_get_args());
         $idSite = $this->idSite($idSite);
         Piwik::checkUserHasViewAccess($idSite);
         $field = trim($field);
@@ -1005,8 +1038,10 @@ class API extends \Piwik\Plugin\API
      * @param int $idSite website id (required)
      * @param string $period day, week, month, year or range (required), as in Matomo's reports
      * @param string $date the date of the period, as in Matomo's reports (e.g. today, 2026-11-01, or 2026-11-01,2026-11-30
-     *                     for a range) (required)
-     * @param string $segment a Matomo segment (optional, all visits when empty)
+     *                     for a range) (required); one period: a list of dates (last30, or two dates without
+     *                     period=range) answers HTTP 400
+     * @param string $segment a Matomo segment for the numbers of the period (optional, all visits when empty; one Matomo
+     *                        does not know: HTTP 400); phase, recentVisits, warnings and goal always count all visits
      * @param string $status active (default: not archived), archived or all
      * @return list<array{campaign: string, name: ?string, phase: string, source: string, hasDetails: bool,
      *               activeLinks: int, linkStates: array{draft: int, live: int, ended: int}, startDate: ?string,
@@ -1026,7 +1061,9 @@ class API extends \Piwik\Plugin\API
      *         value (its id for addPlatformLink, its name, its status in Feinwerk Campaigns: draft, preparing, ready,
      *         live, paused or ended, and appUrl to open it there), else null. A workspace campaign without details takes
      *         its name and dates from the workspace and, without dates, its phase from that status. The workspace list
-     *         is read at most every 5 minutes; standalone there is no call. Sorted: running, preparing, ended,
+     *         (at most 500 campaigns of the website) is read at most every 5 minutes; while the platform does not answer
+     *         it is left out for a minute; standalone there is no call. goal is null when the campaign ended before the
+     *         92 days that can be read (getCampaignResults counts it over its own days). Sorted: running, preparing, ended,
      *         archived, then by visits.
      */
     public function getCampaigns($idSite = null, string $period = '', string $date = '', string $segment = '', string $status = 'active'): array
@@ -1037,6 +1074,7 @@ class API extends \Piwik\Plugin\API
         [$period, $date, $segment] = [trim($period), trim($date), trim($segment)];
         $status = trim($status);
         $this->checkPeriod($idSite, $period, $date);
+        $this->checkSegment($idSite, $segment);
         if (!in_array($status, Overview::STATUSES, true)) {
             throw new InvalidInputException($this->messages()->invalidValue('status', $status, Overview::STATUSES));
         }
@@ -1046,25 +1084,27 @@ class API extends \Piwik\Plugin\API
     /**
      * Finds campaign data problems of a period on the Datenqualität page: spelling variants (campaign values Matomo
      * counts apart although they probably mean one campaign: the same apart from case and separators, or one typing
-     * error apart) and campaign values Matomo counted that no saved link and no campaign details explain. Matomo cannot
+     * error apart) and campaign values Matomo counted that no saved link, no campaign details and (while connected) no
+     * campaign of the workspace explain. Matomo cannot
      * merge variants afterwards; the suggested spelling is the one to use from now on. Numbers from Matomo's archived
      * campaign report.
      *
      * @param int $idSite website id (required)
      * @param string $period day, week, month, year or range (required), as in Matomo's reports
      * @param string $date the date of the period, as in Matomo's reports (e.g. today, 2026-11-01, or
-     *                     2026-11-01,2026-11-30 for a range) (required)
-     * @param string $segment a Matomo segment (optional, all visits when empty)
+     *                     2026-11-01,2026-11-30 for a range) (required); one period: a list of dates (last30, or two
+     *                     dates without period=range) answers HTTP 400
+     * @param string $segment a Matomo segment (optional, all visits when empty; one Matomo does not know: HTTP 400)
      * @return array{variants: list<array{suggested: string, visits: int, maybeDistinct: bool, values: list<array{value:
      *         string, visits: int, conversions: int, savedLinks: int, hasDetails: bool}>}>, unexplained: list<array{value: string,
      *         visits: int, conversions: int}>, counts: array{variants: int, unexplained: int, unexplainedVisits: int,
-     *         campaignVisits: int}}
+     *         unexplainedApart: int, unexplainedApartVisits: int, campaignVisits: int}}
      *         variants: groups of two or more values, most visits first; suggested: the spelling to keep (most saved
      *         links, then most visits), first in its group; savedLinks: active saved links with the value; hasDetails:
      *         the value has campaign details; two or more known campaigns (with details, or campaigns of the connected
      *         workspace) never form a group; maybeDistinct: every value of the group has its own saved links, so they
      *         may be distinct campaigns and none is recommended; unexplained: at most 50, most visits first (counts has
-     *         them all);
+     *         them all); unexplainedApart and unexplainedApartVisits: those of them in no variant group;
      *         campaignVisits: all campaign visits of the period; values in lower case as Matomo counts them
      */
     public function getQualityIssues($idSite = null, string $period = '', string $date = '', string $segment = ''): array
@@ -1074,6 +1114,7 @@ class API extends \Piwik\Plugin\API
         // Matomo 6 no longer trims request parameters: words compared with a list or passed on are trimmed here
         [$period, $date, $segment] = [trim($period), trim($date), trim($segment)];
         $this->checkPeriod($idSite, $period, $date);
+        $this->checkSegment($idSite, $segment);
         return StaticContainer::get(QualityIssues::class)->find($idSite, $period, $date, $segment);
     }
 
@@ -1085,7 +1126,9 @@ class API extends \Piwik\Plugin\API
      *
      * @param int $idSite website id (required)
      * @param string $campaign the campaign value as used in links (any case; required, HTTP 400 when empty)
-     * @param string $segment a Matomo segment (optional, all visits when empty)
+     * @param string $segment a Matomo segment for the series, totals and per-link numbers (optional, all visits when
+     *                        empty; one Matomo does not know: HTTP 400); the window, phase, goal and warnings always
+     *                        count all visits
      * @return array{campaign: array, window: array{from: string, to: string, complete: bool}, totals: array{visits: int,
      *         conversions: int, revenue: float}, series: list<array{day: string, visits: int, conversions: int,
      *         revenue: float}>, links: list<array{link: array, results: ?array, lastVisitDay: ?string}>,
@@ -1100,6 +1143,7 @@ class API extends \Piwik\Plugin\API
     {
         $idSite = $this->idSite($idSite);
         Piwik::checkUserHasViewAccess($idSite);
+        $this->checkSegment($idSite, trim($segment));
         return StaticContainer::get(CampaignResults::class)->find($idSite, $campaign, trim($segment), Date::now()->getDatetime());
     }
 
@@ -1121,6 +1165,7 @@ class API extends \Piwik\Plugin\API
         // Matomo 6 no longer trims request parameters: words compared with a list or passed on are trimmed here
         [$period, $date, $segment] = [trim($period), trim($date), trim($segment)];
         $this->checkPeriod($idSite, $period, $date);
+        $this->checkSegment($idSite, $segment);
         return $this->campaigns()->one($idSite, $campaign, $period, $date, $segment);
     }
 
@@ -1144,6 +1189,7 @@ class API extends \Piwik\Plugin\API
      */
     public function addCampaign($idSite = null, string $campaign = '', string $name = '', string $startDate = '', string $endDate = '', string $goalMetric = 'none', $goalTarget = null, $idGoal = null, string $notes = ''): array
     {
+        self::utf8(__FUNCTION__, func_get_args());
         $idSite = $this->idSite($idSite);
         Piwik::checkUserHasWriteAccess($idSite);
         $result = $this->campaigns()->add($idSite, $campaign, $name, $startDate, $endDate, $goalMetric, $goalTarget, $idGoal, $notes, Piwik::getCurrentUserLogin(), Date::now()->getDatetime());
@@ -1169,6 +1215,7 @@ class API extends \Piwik\Plugin\API
      */
     public function updateCampaign($idSite = null, string $campaign = '', ?string $name = null, ?string $startDate = null, ?string $endDate = null, ?string $goalMetric = null, $goalTarget = null, $idGoal = null, ?string $notes = null): array
     {
+        self::utf8(__FUNCTION__, func_get_args());
         $idSite = $this->idSite($idSite);
         Piwik::checkUserHasWriteAccess($idSite);
         return CampaignPresenter::details($this->campaigns()->update($idSite, $campaign, [
@@ -1290,6 +1337,22 @@ class API extends \Piwik\Plugin\API
         ];
     }
 
+    /**
+     * Every text parameter must be valid UTF-8, otherwise HTTP 400 naming the first that is not (a value with broken
+     * bytes would vanish when cleaned or reach the database as it is).
+     *
+     * @param list<mixed> $args the method's arguments in order
+     */
+    private static function utf8(string $method, array $args): void
+    {
+        foreach ((new \ReflectionMethod(self::class, $method))->getParameters() as $i => $param) {
+            $value = $args[$i] ?? null;
+            if (is_string($value) && !mb_check_encoding($value, 'UTF-8')) {
+                throw new InvalidInputException((new Messages())->invalidValue($param->getName(), mb_convert_encoding($value, 'UTF-8', 'UTF-8'), ['text in UTF-8']));
+            }
+        }
+    }
+
     /** a website id: a positive whole number, otherwise HTTP 400 (access is checked right after) */
     private function idSite($value): int
     {
@@ -1330,6 +1393,25 @@ class API extends \Piwik\Plugin\API
             $built->getDateEnd();
         } catch (\Throwable $e) {
             throw new InvalidInputException($this->messages()->invalidPeriodDate($period, $date));
+        }
+        // one period: a list of dates (last30, or two dates without period=range) would read one archive per date
+        if ($period !== 'range' && $built instanceof \Piwik\Period\Range) {
+            throw new InvalidInputException($this->messages()->invalidPeriodDate($period, $date));
+        }
+    }
+
+    /** a Matomo segment definition this website knows, otherwise HTTP 400 naming segment ('' is all visits) */
+    private function checkSegment(int $idSite, string $segment): void
+    {
+        if ($segment === '') {
+            return;
+        }
+        try {
+            new \Piwik\Segment($segment, [$idSite]);
+        } catch (\Piwik\NoAccessException $e) {
+            throw $e;
+        } catch (\Throwable $e) {
+            throw new InvalidInputException($this->messages()->invalidValue('segment', $segment, ['a Matomo segment definition, e.g. deviceType==desktop']));
         }
     }
 

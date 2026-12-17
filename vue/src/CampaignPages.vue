@@ -7,7 +7,9 @@
   Campaigns > All campaigns: a table of the campaigns (getCampaigns) and, with campaignPage in the
   hash, one campaign page (getCampaignResults) with the tabs Vorbereitung, Verlauf and Auswertung
   and a print summary for decision makers. The chart is Matomo's own row evolution graph of the
-  campaign row, so cron archiving is enough.
+  campaign row, so cron archiving is enough; with a segment chosen above, Matomo's Ajax adds it to
+  the graph too, which then needs that segment archived. The graph loads once per campaign page and
+  stays while the tabs change.
 -->
 <template>
   <div class="fwcmp-pages" :class="{ 'is-summary': summary }">
@@ -176,9 +178,8 @@
       <!-- one primary action, the rest in a menu -->
       <div ref="actions" class="fwcmp-campaign__actions">
         <button
-          v-if="canWrite"
           type="button"
-          class="btn fwcmp-primary"
+          class="btn fwci-primary"
           @click="openBuilder(results.campaign.campaign)"
         >{{ tr('NewLink') }}</button>
         <ActionMenu
@@ -247,61 +248,59 @@
           {{ tr('NoCampaignLinks') }}
         </div>
         <div v-else class="fwcmp-tablewrap">
-          <div class="fwcmp-tablewrap">
-            <table v-content-table class="entityTable dataTable fwcmp-table">
-              <thead>
-                <tr>
-                  <th>{{ tr('Channel') }}</th>
-                  <th>{{ tr('FieldContent') }}</th>
-                  <th>{{ tr('FieldTargetUrl') }}</th>
-                  <th>{{ tr('StartDate') }}</th>
-                  <th>{{ tr('LinkStatusHead') }}</th>
-                  <th class="fwcmp-table__actions">{{ tr('Actions') }}</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="item in results.links" :key="item.link.idLink">
-                  <td :data-label="tr('Channel')">
-                    {{ channel(item.link) }}
-                    <!-- a link made in Feinwerk Campaigns: its short link -->
-                    <code
-                      v-if="item.link.platform && item.link.platform.shortUrl"
-                      class="fwcmp-shortpill"
-                      :title="item.link.platform.shortUrl"
-                    >{{ item.link.platform.shortUrl.replace(/^https?:\/\//i, '') }}</code>
-                  </td>
-                  <td :data-label="tr('FieldContent')">{{ detail(item.link) }}</td>
-                  <td class="fwcmp-table__target" :data-label="tr('FieldTargetUrl')">
-                    <span :title="item.link.url">{{ shortTarget(item.link.targetUrl) }}</span>
-                  </td>
-                  <td :data-label="tr('StartDate')">
-                    {{ item.link.startDate ? day(item.link.startDate) : '' }}
-                  </td>
-                  <td :data-label="tr('LinkStatusHead')">
-                    <span :class="`fwcmp-badge fwcmp-badge--${item.link.status}`">
-                      {{ tr(`LinkStatus_${item.link.status}`) }}
-                    </span>
-                  </td>
-                  <td class="fwcmp-table__actions" :data-label="tr('Actions')">
-                    <!-- Copy takes the short link where there is one, as in the saved links -->
-                    <button
-                      type="button"
-                      class="fwcmp-action"
-                      :aria-label="tr('CopyLinkOf', item.link.values.campaign)"
-                      @click="copyLink(item.link)"
-                    >{{ copiedLink === item.link.idLink ? tr('Copied') : tr('Copy') }}</button>
-                    <button
-                      v-if="canWrite"
-                      type="button"
-                      class="fwcmp-action"
-                      :aria-label="tr('EditLinkOf', item.link.values.campaign)"
-                      @click="openLink(item.link.idLink)"
-                    >{{ tr('Edit') }}</button>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
+          <table v-content-table class="entityTable dataTable fwcmp-table">
+            <thead>
+              <tr>
+                <th>{{ tr('Channel') }}</th>
+                <th>{{ tr('FieldContent') }}</th>
+                <th>{{ tr('FieldTargetUrl') }}</th>
+                <th>{{ tr('StartDate') }}</th>
+                <th>{{ tr('LinkStatusHead') }}</th>
+                <th class="fwcmp-table__actions">{{ tr('Actions') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="item in results.links" :key="item.link.idLink">
+                <td :data-label="tr('Channel')">
+                  {{ channel(item.link) }}
+                  <!-- a link made in Feinwerk Campaigns: its short link -->
+                  <code
+                    v-if="item.link.platform && item.link.platform.shortUrl"
+                    class="fwcmp-shortpill"
+                    :title="item.link.platform.shortUrl"
+                  >{{ item.link.platform.shortUrl.replace(/^https?:\/\//i, '') }}</code>
+                </td>
+                <td :data-label="tr('FieldContent')">{{ detail(item.link) }}</td>
+                <td class="fwcmp-table__target" :data-label="tr('FieldTargetUrl')">
+                  <span :title="item.link.url">{{ shortTarget(item.link.targetUrl) }}</span>
+                </td>
+                <td :data-label="tr('StartDate')">
+                  {{ item.link.startDate ? day(item.link.startDate) : '' }}
+                </td>
+                <td :data-label="tr('LinkStatusHead')">
+                  <span :class="`fwcmp-badge fwcmp-badge--${item.link.status}`">
+                    {{ tr(`LinkStatus_${item.link.status}`) }}
+                  </span>
+                </td>
+                <td class="fwcmp-table__actions" :data-label="tr('Actions')">
+                  <!-- Copy takes the short link where there is one, as in the saved links -->
+                  <button
+                    type="button"
+                    class="fwcmp-action"
+                    :aria-label="tr('CopyLinkOf', item.link.values.campaign)"
+                    @click="copyLink(item.link)"
+                  >{{ copiedLink === item.link.idLink ? tr('Copied') : tr('Copy') }}</button>
+                  <button
+                    v-if="canWrite"
+                    type="button"
+                    class="fwcmp-action"
+                    :aria-label="tr('EditLinkOf', item.link.values.campaign)"
+                    @click="openLink(item.link.idLink)"
+                  >{{ tr('Edit') }}</button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
         </div>
       </section>
 
@@ -339,7 +338,11 @@
           class="fwcmp-msg fwcmp-msg--warning"
         >{{ w }}</div>
         <!-- Matomo's graph brings its own title -->
-        <div v-if="tab === 'progress' && chartParams" class="fwcmp-campaign__chart">
+        <div
+          v-if="chartSeen && chartParams"
+          v-show="tab === 'progress'"
+          class="fwcmp-campaign__chart"
+        >
           <WidgetLoader :widget-params="chartParams" :widget-name="tr('VisitsPerDay')" />
         </div>
         <h4 class="fwcmp-step__title">{{ tr('PerLink') }}</h4>
@@ -347,53 +350,51 @@
           {{ tr('NoCampaignLinks') }}
         </div>
         <div v-else class="fwcmp-tablewrap">
-          <div class="fwcmp-tablewrap">
-            <table v-content-table class="entityTable dataTable fwcmp-table">
-              <thead>
-                <tr>
-                  <th>{{ tr('Channel') }}</th>
-                  <th>{{ tr('LinkStatusHead') }}</th>
-                  <th class="fwcmp-table__num">{{ tr('Visits') }}</th>
-                  <th class="fwcmp-table__num">{{ tr('Conversions') }}</th>
-                  <th>{{ tr('LastVisit') }}</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="item in results.links" :key="item.link.idLink">
-                  <td :data-label="tr('Channel')">
-                    {{ channel(item.link) }}
+          <table v-content-table class="entityTable dataTable fwcmp-table">
+            <thead>
+              <tr>
+                <th>{{ tr('Channel') }}</th>
+                <th>{{ tr('LinkStatusHead') }}</th>
+                <th class="fwcmp-table__num">{{ tr('Visits') }}</th>
+                <th class="fwcmp-table__num">{{ tr('Conversions') }}</th>
+                <th>{{ tr('LastVisit') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="item in results.links" :key="item.link.idLink">
+                <td :data-label="tr('Channel')">
+                  {{ channel(item.link) }}
+                  <span
+                    v-if="detail(item.link)"
+                    class="fwcmp-table__note"
+                  >{{ detail(item.link) }}</span>
+                </td>
+                <td :data-label="tr('LinkStatusHead')">
+                  <span :class="`fwcmp-badge fwcmp-badge--${item.link.status}`">
+                    {{ tr(`LinkStatus_${item.link.status}`) }}
+                  </span>
+                </td>
+                <td class="fwcmp-table__num" :data-label="tr('Visits')">
+                  <span class="fwcmp-table__value">
+                    {{ item.results ? number(item.results.visits) : '-' }}
                     <span
-                      v-if="detail(item.link)"
-                      class="fwcmp-table__note"
-                    >{{ detail(item.link) }}</span>
-                  </td>
-                  <td :data-label="tr('LinkStatusHead')">
-                    <span :class="`fwcmp-badge fwcmp-badge--${item.link.status}`">
-                      {{ tr(`LinkStatus_${item.link.status}`) }}
-                    </span>
-                  </td>
-                  <td class="fwcmp-table__num" :data-label="tr('Visits')">
-                    <span class="fwcmp-table__value">
-                      {{ item.results ? number(item.results.visits) : '-' }}
-                      <span
-                        v-if="item.results
-                          && (item.results.basis !== 'link_id' || item.results.sharedWith > 1)"
-                        class="fwcmp-table__basis"
-                      >{{ tr(`ResultsBasisShort_${item.results.basis}`) }}</span>
-                    </span>
-                  </td>
-                  <td class="fwcmp-table__num" :data-label="tr('Conversions')">
-                    {{ item.results ? number(item.results.conversions) : '-' }}
-                  </td>
-                  <td :data-label="tr('LastVisit')">
-                    <template v-if="item.lastVisitDay">{{ day(item.lastVisitDay) }}</template>
-                    <!-- an empty cell says why -->
-                    <span v-else class="fwcmp-table__note">{{ tr('NoVisitYet') }}</span>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
+                      v-if="item.results
+                        && (item.results.basis !== 'link_id' || item.results.sharedWith > 1)"
+                      class="fwcmp-table__basis"
+                    >{{ tr(`ResultsBasisShort_${item.results.basis}`) }}</span>
+                  </span>
+                </td>
+                <td class="fwcmp-table__num" :data-label="tr('Conversions')">
+                  {{ item.results ? number(item.results.conversions) : '-' }}
+                </td>
+                <td :data-label="tr('LastVisit')">
+                  <template v-if="item.lastVisitDay">{{ day(item.lastVisitDay) }}</template>
+                  <!-- an empty cell says why -->
+                  <span v-else class="fwcmp-table__note">{{ tr('NoVisitYet') }}</span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
         </div>
       </section>
 
@@ -420,13 +421,15 @@
             @click="panelOpen = true"
           >{{ tr('SetGoal') }}</button>
         </div>
-        <template v-if="ownLinks.length > 1">
+        <template v-if="rankLinks">
           <div class="fwcmp-campaign__best">{{ tr('BestLink', linkSummary(ownLinks[0])) }}</div>
           <div class="fwcmp-campaign__best">
             {{ tr('WeakestLink', linkSummary(ownLinks[ownLinks.length - 1])) }}
           </div>
         </template>
-        <div v-else-if="results.links.length > 1" class="fwcmp-hint">
+        <!-- the hint only where links have no numbers of their own (no link ID counted apart), not
+          where they have them but no visit yet -->
+        <div v-else-if="results.links.length > 1 && ownLinks.length < 2" class="fwcmp-hint">
           {{ tr('PerLinkNeedsMcr') }}
         </div>
         <h4 class="fwcmp-step__title">{{ tr('NotesAndLearnings') }}</h4>
@@ -453,7 +456,7 @@
           <button
             ref="printButton"
             type="button"
-            class="btn fwcmp-primary"
+            class="btn fwci-primary"
             @click="print"
           >{{ tr('PrintOrPdf') }}</button>
           <button
@@ -488,7 +491,7 @@
             <dd>{{ goalOf('revenue') }}</dd>
           </div>
         </dl>
-        <template v-if="ownLinks.length > 1">
+        <template v-if="rankLinks">
           <div>{{ tr('BestLink', linkSummary(ownLinks[0])) }}</div>
           <div>{{ tr('WeakestLink', linkSummary(ownLinks[ownLinks.length - 1])) }}</div>
         </template>
@@ -595,6 +598,8 @@ interface State {
   error: string;
   panelOpen: boolean;
   summary: boolean;
+  /** the Verlauf tab was shown for this campaign page: its graph is loaded and kept */
+  chartSeen: boolean;
 }
 
 export default defineComponent({
@@ -640,6 +645,7 @@ export default defineComponent({
       error: '',
       panelOpen: false,
       summary: false,
+      chartSeen: false,
     };
   },
   created() {
@@ -654,7 +660,18 @@ export default defineComponent({
       // another campaign (or the table): the old page goes; a reload of the same one keeps it
       // until the answer comes
       this.results = null;
+      this.chartSeen = false;
       this.load();
+    },
+    tab(tab: string) {
+      this.markChartSeen();
+      if (tab === 'progress' && this.chartSeen) {
+        // a graph kept while hidden keeps the old width: Matomo plots it again on a window resize
+        this.$nextTick(() => window.dispatchEvent(new Event('resize')));
+      }
+    },
+    results() {
+      this.markChartSeen();
     },
   },
   computed: {
@@ -875,6 +892,17 @@ export default defineComponent({
         .sort((a, b) => (b.results!.conversions - a.results!.conversions)
           || (b.results!.visits - a.results!.visits));
     },
+    /** best and weakest link only when the best has visits and the two differ */
+    rankLinks(): boolean {
+      const links = this.ownLinks;
+      if (links.length < 2) {
+        return false;
+      }
+      const best = links[0].results!;
+      const weakest = links[links.length - 1].results!;
+      return best.visits > 0
+        && (best.conversions !== weakest.conversions || best.visits !== weakest.visits);
+    },
     /** Matomo's own evolution graph of the campaign row (report: evolutionApiMethod) */
     chartParams(): Record<string, string | number> | null {
       if (!this.results || this.results.series.length === 0) {
@@ -899,6 +927,12 @@ export default defineComponent({
     },
   },
   methods: {
+    /** the graph loads the first time the Verlauf tab shows a loaded campaign page */
+    markChartSeen() {
+      if (this.results && this.tab === 'progress') {
+        this.chartSeen = true;
+      }
+    },
     statusKey,
     startUrl,
     copyLink(link: Link) {
@@ -956,7 +990,7 @@ export default defineComponent({
           'active',
         ).then((rows) => {
           if (current === loadCount) {
-            this.rows = rows.filter((r) => r.source !== 'report' || r.period.visits > 0);
+            this.rows = rows;
             // only values Matomo counted: their group is open
             this.reportOpen = !this.rows.some((r) => r.source !== 'report');
           }

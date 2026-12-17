@@ -104,7 +104,6 @@ class Messages
         return Piwik::translate('FeinwerkCampaignManager_ApiErrorAllowedValues', ['parameterSet', self::shorten($value), implode(', ', $allowed)]);
     }
 
-    /** @param string[] $allowed */
     /** a template change the rules refuse, as the API answers it */
     public function templateError(TemplateError $e, int $idSite): string
     {
@@ -131,6 +130,7 @@ class Messages
         return $e->getMessage();
     }
 
+    /** @param string[] $allowed */
     public function invalidValue(string $param, string $value, array $allowed): string
     {
         return Piwik::translate('FeinwerkCampaignManager_ApiErrorAllowedValues', [$param, self::shorten($value), implode(', ', $allowed)]);
@@ -234,8 +234,14 @@ class Messages
             foreach ($e->fields as $field => $messages) {
                 $text .= ' ' . $field . ': ' . implode(' ', $messages);
             }
-            // the code word leads here too (validation: ...), so the pages can react to it like to the others
-            return new \Piwik\Plugins\FeinwerkCampaignManager\Http\PlatformException($reason, $reason . ': ' . Piwik::translate('FeinwerkCampaignManager_ApiErrorPlatform', [$reason, trim($text)]), $e->status >= 400 && $e->status < 500 ? 400 : 502);
+            // the code word leads here too (validation: ...), so the pages can react to it like to the others; a role
+            // or a conflict of the connection is no bad input (409), the rest of 4xx is the platform refusing the input
+            $status = match (true) {
+                $e->status === 403 || $e->status === 409 => 409,
+                $e->status >= 400 && $e->status < 500 => 400,
+                default => 502,
+            };
+            return new \Piwik\Plugins\FeinwerkCampaignManager\Http\PlatformException($reason, $reason . ': ' . Piwik::translate('FeinwerkCampaignManager_ApiErrorPlatform', [$reason, trim($text)]), $status);
         }
         $message = match ($reason) {
             'no_website' => Piwik::translate($key, [$workspace]),

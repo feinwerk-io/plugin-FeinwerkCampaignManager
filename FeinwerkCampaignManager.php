@@ -44,6 +44,7 @@ class FeinwerkCampaignManager extends \Piwik\Plugin
         }
         Option::delete(\Piwik\Plugins\FeinwerkCampaignManager\Platform\Store::CONNECTION);
         Option::delete(\Piwik\Plugins\FeinwerkCampaignManager\Platform\Store::PENDING);
+        Option::delete(\Piwik\Plugins\FeinwerkCampaignManager\Platform\Store::CONNECTED_ONCE);
         (new LinkDao())->uninstall();
         (new CampaignDao())->uninstall();
         Option::deleteLike(PluginFeedback::THROTTLE_OPTION_PREFIX . '%');
@@ -86,11 +87,17 @@ class FeinwerkCampaignManager extends \Piwik\Plugin
         $files[] = 'plugins/FeinwerkCampaignManager/javascripts/promo.js';
     }
 
-    /** every key of the plugin: the Vue pages translate in the browser */
+    /**
+     * The texts the Vue parts translate in the browser, only on the pages that show them: Matomo writes client texts
+     * into the HTML of every page it renders (dashboards, other plugins' admin pages, embedded widgets).
+     */
     public function getClientSideTranslationKeys(&$translationKeys): void
     {
+        if (!in_array(\Piwik\Piwik::getModule(), \Piwik\Plugins\FeinwerkCampaignManager\Model\ClientTexts::MODULES, true)) {
+            return;
+        }
         $translations = json_decode((string) file_get_contents(__DIR__ . '/lang/en.json'), true);
-        foreach (array_keys($translations['FeinwerkCampaignManager'] ?? []) as $key) {
+        foreach (\Piwik\Plugins\FeinwerkCampaignManager\Model\ClientTexts::of(array_map('strval', array_keys($translations['FeinwerkCampaignManager'] ?? []))) as $key) {
             $translationKeys[] = 'FeinwerkCampaignManager_' . $key;
         }
     }

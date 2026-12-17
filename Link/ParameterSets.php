@@ -161,12 +161,6 @@ final class ParameterSets
         return in_array(strtolower($name), array_map('strtolower', $this->readNames[$field] ?? []), true);
     }
 
-    /** @return string[] the names Matomo reads for the field, in its order */
-    public function readNames(string $field): array
-    {
-        return $this->readNames[$field] ?? [];
-    }
-
     /**
      * Every name that marks a campaign parameter here: the names of every offered set and every name Matomo reads.
      *

@@ -1,5 +1,47 @@
 # Changelog
 
+## 5.5.1
+
+- Websites with more campaign values than Matomo keeps per report: Matomo's row "Others" no longer appears as a
+  campaign in the overview, on the data quality page or among the link builder's suggestions.
+- Goal progress of a campaign whose days lie before the 92 days the overview reads: the overview shows no number
+  instead of 0 %, and the campaign page counts the goal over the campaign's own days.
+- Campaign values with "+" or "%" (for example "summer+sale") now meet their numbers: Matomo shows them as "summer sale"
+  in its reports.
+- A link of an ended campaign no longer gets the warning "no visit since".
+- Data quality: campaigns of the connected Feinwerk Campaigns workspace count as explained; the overview and data
+  quality read up to 500 workspace campaigns of a website (100 before).
+- Disconnecting from Feinwerk Campaigns also revokes the connection on servers without curl. The API answer of
+  disconnectPlatform says whether the platform confirmed it (revoked).
+- A Matomo goal that was deleted no longer blocks other changes of a campaign's details.
+- Faster on websites with many campaigns and links: a campaign page reads each day of Matomo's reports once, the list of
+  saved links checks a draft for its first visit at most every 10 minutes when it is only read (saving always checks),
+  and the link builder's suggestions are calculated much faster.
+- Matomo's pages outside the plugin no longer carry the plugin's texts, and its own pages only those the browser needs.
+- API: a segment Matomo does not know, a list of dates without period=range, and text with invalid characters are
+  answered with HTTP 400 naming the parameter. getConnectionStatus counts the platform links in use only with
+  withUsage=1, and tells the anonymous user of a public website nothing about the workspace.
+- Saved links: archiving the last link of the last page shows the page that is left; "New link" no longer takes over a
+  campaign from an earlier step; when the numbers cannot be loaded, a line says so with "Try again".
+- Campaign page: the graph no longer makes the page wider after the window was narrowed on another tab; "Best link" and
+  "Weakest link" only appear when a link has visits and the two differ; the tabs stay on one line on phones.
+- Data quality: the tile and the list "Without a saved link" count the same values.
+- The confirmation before "Mark as live" (which cannot be undone) puts the focus on Cancel.
+- A segment chosen above filters the numbers of the period; the phase of a campaign, its recent visits, warnings and goal
+  progress always count all visits (and on the overview Matomo no longer processes the segment for 92 days on the
+  first view).
+- The overview shows the first 24 campaigns of each phase, those with a warning first; "Show all (n)" shows the rest.
+  All campaigns keeps the full table. Archived campaigns count their goal over their own days, as active ones do.
+- "New link" appears on every page, also for users who may only view: the link builder builds and copies links for them.
+- When every campaign of a website is archived, the overview says so instead of "No campaigns in this period".
+- Saved links: with a segment that Matomo processes only in its archiving run, a note says why the links can show 0.
+- After a disconnect that Feinwerk Campaigns did not confirm, the admin page asks to remove the connection there too,
+  with a link to the workspace. The question before a disconnect puts the focus on Cancel.
+- The tip line no longer suggests Feinwerk Campaigns once this Matomo has been connected to it, whatever the state of
+  the connection.
+- README and FAQ: a draft counted by its campaign or by a link ID you typed goes live by its first visit only within
+  about two months of saving; otherwise mark it live yourself.
+
 ## 5.5.0
 
 - Link builder: administrators of a website can adapt its channel templates under "Edit templates": rename them, change

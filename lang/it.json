@@ -588,6 +588,10 @@
         "TemplateDiscardYes": "Scarta",
         "TemplateKeepEditing": "Continua a modificare",
         "TemplateDeleteThis": "Elimina questo modello",
-        "PlaceholdersRemove": "Rimuovi i segnaposto"
+        "PlaceholdersRemove": "Rimuovi i segnaposto",
+        "ShowAllCount": "Mostra tutte (%s)",
+        "PlatformRevokeNotConfirmed": "Disconnesso qui. Feinwerk Campaigns non ha confermato la disconnessione: La preghiamo di rimuovere la connessione anche lì, nelle impostazioni della Sua area di lavoro.",
+        "AllCampaignsArchived": "Tutte le campagne di questo sito web sono archiviate. Le trova in «Mostra le campagne archiviate».",
+        "ResultsSegmentNotProcessed": "Matomo conta i numeri di un segmento solo dopo averlo elaborato. Fino ad allora i link possono mostrare 0 per questo segmento."
     }
 }

@@ -523,6 +523,8 @@ export interface QualityIssues {
   unexplained: { value: string, visits: number, conversions: number }[];
   counts: {
     variants: number, unexplained: number, unexplainedVisits: number, campaignVisits: number,
+    /** the unexplained values in no variant group (those are counted with their group) */
+    unexplainedApart: number, unexplainedApartVisits: number,
   };
 }
 
@@ -582,9 +584,19 @@ export interface ConnectionStatus {
 
 let statusOnce: Promise<ConnectionStatus> | null = null;
 
-/** read once per page load: the status line and the builder share it */
-export function fetchConnectionStatus(fresh = false): Promise<ConnectionStatus> {
-  if (!statusOnce || fresh) {
+/**
+ * read once per session of Matomo's page: the status line, the builder and the panels share
+ * it; with usage (the admin page) a request of its own that also counts the platform links
+ * in use
+ */
+export function fetchConnectionStatus(withUsage = false): Promise<ConnectionStatus> {
+  if (withUsage) {
+    return AjaxHelper.fetch<ConnectionStatus>(
+      { method: `${MODULE}.getConnectionStatus`, withUsage: 1 },
+      QUIET,
+    );
+  }
+  if (!statusOnce) {
     statusOnce = AjaxHelper.fetch<ConnectionStatus>({ method: `${MODULE}.getConnectionStatus` }, QUIET);
     statusOnce.catch(() => {
       statusOnce = null;
@@ -615,8 +627,13 @@ export function fetchPlatformWebsites(limit: number, offset: number): Promise<Pl
   }, QUIET);
 }
 
-export function disconnectPlatform(): Promise<ConnectionStatus> {
-  return AjaxHelper.post<ConnectionStatus>({ method: `${MODULE}.disconnectPlatform` }, {}, QUIET);
+/** the status afterwards, and whether the platform confirmed that it revoked the connection */
+export function disconnectPlatform(): Promise<ConnectionStatus & { revoked?: boolean }> {
+  return AjaxHelper.post<ConnectionStatus & { revoked?: boolean }>(
+    { method: `${MODULE}.disconnectPlatform` },
+    {},
+    QUIET,
+  );
 }
 
 export interface PlatformField {

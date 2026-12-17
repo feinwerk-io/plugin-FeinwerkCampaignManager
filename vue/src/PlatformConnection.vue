@@ -22,6 +22,22 @@
             {{ tr('Retry') }}
           </button>
         </Alert>
+        <!-- disconnected here, but the platform did not confirm the revoke: the focus comes here,
+          with the way to the workspace -->
+        <div
+          v-if="revokeUnconfirmed"
+          ref="unconfirmed"
+          class="fwcmp-msg fwcmp-msg--warning fwcmp-platform__unconfirmed"
+          tabindex="-1"
+        >
+          {{ tr('PlatformRevokeNotConfirmed') }}
+          <a
+            v-if="unconfirmedAppUrl"
+            :href="unconfirmedAppUrl"
+            target="_blank"
+            rel="noopener noreferrer"
+          >{{ tr('PlatformOpen') }}</a>
+        </div>
         <template v-if="status">
           <!-- connected: workspace, who confirmed, trial, links -->
           <template v-if="status.mode === 'connected'">
@@ -63,7 +79,7 @@
             <div class="fwcmp-platform__actions">
               <a
                 v-if="status.links.app && !confirming"
-                class="btn fwcmp-primary"
+                class="btn fwci-primary"
                 :href="status.links.app"
                 target="_blank"
                 rel="noopener noreferrer"
@@ -78,7 +94,7 @@
                 <input type="hidden" name="nonce" :value="connectNonce">
                 <button
                   type="submit"
-                  class="btn fwcmp-primary"
+                  class="btn fwci-primary"
                 >{{ tr('PlatformReconnect') }}</button>
               </form>
               <button
@@ -155,15 +171,18 @@
             >
               <span>{{ tr('PlatformDisconnectConfirm') }}</span>
               <button
-                ref="confirmButton"
                 type="button"
-                class="btn fwcmp-primary"
+                class="btn fwci-primary"
                 :disabled="busy"
                 @click="disconnect"
               >{{ tr('PlatformDisconnectYes') }}</button>
-              <button type="button" class="btn btn-outline" @click="cancelDisconnect">
-                {{ tr('Cancel') }}
-              </button>
+              <!-- only a new consent brings the connection back: the focus goes to Cancel -->
+              <button
+                ref="confirmButton"
+                type="button"
+                class="btn btn-outline"
+                @click="cancelDisconnect"
+              >{{ tr('Cancel') }}</button>
             </div>
           </template>
           <!-- not connected: what it does, what is sent, the button -->
@@ -181,7 +200,7 @@
               class="fwcmp-platform__form"
             >
               <input type="hidden" name="nonce" :value="connectNonce">
-              <button ref="connectButton" type="submit" class="btn fwcmp-primary">
+              <button ref="connectButton" type="submit" class="btn fwci-primary">
                 {{ tr('PlatformConnect') }}
               </button>
             </form>
@@ -218,6 +237,10 @@ interface State {
   sitesTotal: number;
   sitesLoading: boolean;
   sitesError: string;
+  /** the last disconnect removed the connection here, but the platform did not confirm it */
+  revokeUnconfirmed: boolean;
+  /** the workspace in the platform, kept from before the disconnect for that message */
+  unconfirmedAppUrl: string;
 }
 
 const SITES_PAGE = 100;
@@ -240,6 +263,8 @@ export default defineComponent({
       sitesTotal: 0,
       sitesLoading: false,
       sitesError: '',
+      revokeUnconfirmed: false,
+      unconfirmedAppUrl: '',
     };
   },
   created() {
@@ -288,7 +313,7 @@ export default defineComponent({
     load() {
       this.loading = true;
       this.error = '';
-      fetchConnectionStatus().then((status) => {
+      fetchConnectionStatus(true).then((status) => {
         this.status = status;
         this.sites = [];
         this.sitesTotal = 0;
@@ -348,14 +373,19 @@ export default defineComponent({
     disconnect() {
       this.busy = true;
       this.error = '';
+      this.revokeUnconfirmed = false;
+      const appUrl = this.status && this.status.links.app ? this.status.links.app : '';
       disconnectPlatform().then((status) => {
         this.status = status;
+        this.revokeUnconfirmed = status.revoked === false;
+        this.unconfirmedAppUrl = appUrl;
         this.confirming = false;
-        // the confirmation and its button are gone: on to Connect
+        // the confirmation is gone: on to the warning if there is one, else to Connect
         this.$nextTick(() => {
-          const button = this.$refs.connectButton as HTMLElement | undefined;
-          if (button) {
-            button.focus();
+          const ref = this.revokeUnconfirmed ? 'unconfirmed' : 'connectButton';
+          const target = this.$refs[ref] as HTMLElement | undefined;
+          if (target) {
+            target.focus();
           }
         });
       }).catch((e: Error) => {

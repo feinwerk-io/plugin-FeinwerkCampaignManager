@@ -10,6 +10,7 @@
 namespace Piwik\Plugins\FeinwerkCampaignManager\Model;
 
 use Piwik\Plugins\FeinwerkCampaignManager\Campaign\CampaignKey;
+use Piwik\Plugins\FeinwerkCampaignManager\Campaign\Overview;
 use Piwik\Plugins\FeinwerkCampaignManager\Campaign\SpellingGroups;
 use Piwik\Plugins\FeinwerkCampaignManager\Dao\CampaignDao;
 use Piwik\Plugins\FeinwerkCampaignManager\Dao\LinkDao;
@@ -88,9 +89,27 @@ class QualityIssues
             $values[$key]['hasDetails'] = true;
         }
 
+        // a campaign of the connected workspace is planned there, with links made there: it explains its value
+        $workspace = array_fill_keys(array_map('strval', array_keys($this->workspace->forSite($idSite))), true);
+        // a saved value counts under the label Matomo shows ("summer+sale" as "summer sale"): its numbers move to it
+        foreach (array_keys($values) as $key) {
+            $key = (string) $key;
+            if (!isset($values[$key])) {
+                continue;
+            }
+            $reported = Overview::reportKey($key);
+            if ($reported === $key || !isset($values[$reported]) || ($values[$key]['savedLinks'] === 0 && !$values[$key]['hasDetails'] && !isset($workspace[$key]))) {
+                continue;
+            }
+            if ($values[$reported]['savedLinks'] === 0 && !$values[$reported]['hasDetails'] && !isset($workspace[$reported])) {
+                $values[$key]['visits'] += $values[$reported]['visits'];
+                $values[$key]['conversions'] += $values[$reported]['conversions'];
+                unset($values[$reported]);
+            }
+        }
         $unexplained = [];
         foreach ($values as $key => $n) {
-            if ($n['visits'] > 0 && $n['savedLinks'] === 0 && !$n['hasDetails']) {
+            if ($n['visits'] > 0 && $n['savedLinks'] === 0 && !$n['hasDetails'] && !isset($workspace[(string) $key])) {
                 $unexplained[] = ['value' => (string) $key, 'visits' => $n['visits'], 'conversions' => $n['conversions']];
             }
         }
@@ -101,10 +120,16 @@ class QualityIssues
                 $known[(string) $key] = true;
             }
         }
-        foreach (array_keys($this->workspace->forSite($idSite)) as $key) {
-            $known[(string) $key] = true;
-        }
+        $known += $workspace;
         $variants = self::sortOutDistinct(SpellingGroups::of($values), $known);
+        // the unexplained values that stand in no variant group (those are counted with their group)
+        $grouped = [];
+        foreach ($variants as $group) {
+            foreach ($group['values'] as $v) {
+                $grouped[(string) $v['value']] = true;
+            }
+        }
+        $apart = array_values(array_filter($unexplained, static fn(array $u): bool => !isset($grouped[$u['value']])));
         return [
             'variants' => $variants,
             'unexplained' => array_slice($unexplained, 0, self::UNEXPLAINED_MAX),
@@ -112,6 +137,8 @@ class QualityIssues
                 'variants' => count($variants),
                 'unexplained' => count($unexplained),
                 'unexplainedVisits' => array_sum(array_column($unexplained, 'visits')),
+                'unexplainedApart' => count($apart),
+                'unexplainedApartVisits' => array_sum(array_column($apart, 'visits')),
                 'campaignVisits' => array_sum(array_column($values, 'visits')),
             ],
         ];

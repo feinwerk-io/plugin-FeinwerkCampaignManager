@@ -17,15 +17,10 @@ use Piwik\Http\HttpCodeException;
  */
 final class NotFoundException extends \Exception implements HttpCodeException
 {
+    use StatusForCaller;
+
     public function __construct(string $message)
     {
-        // Matomo's own Ajax calls (force_api_session=1, this plugin's pages) keep HTTP 200 with {result: error}:
-        // Matomo 5.0 to 6.0 replace the text of any error status there with "Something went wrong"
-        parent::__construct($message, self::isOwnUiRequest() ? 0 : 404);
-    }
-
-    private static function isOwnUiRequest(): bool
-    {
-        return (int) ($_POST['force_api_session'] ?? $_GET['force_api_session'] ?? 0) === 1;
+        parent::__construct($message, self::statusFor(404));
     }
 }

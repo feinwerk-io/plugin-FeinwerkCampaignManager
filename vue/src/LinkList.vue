@@ -33,7 +33,7 @@
         <div class="fwcmp-toolbar__new">
           <button
             type="button"
-            class="btn fwcmp-primary"
+            class="btn fwci-primary"
             @click="openBuilder(0)"
           >{{ tr('NewLink') }}</button>
         </div>
@@ -69,7 +69,7 @@
           <p>{{ tr('NoLinksYet') }}</p>
           <button
             type="button"
-            class="btn fwcmp-primary"
+            class="btn fwci-primary"
             @click="openBuilder(0)"
           >{{ tr('OpenBuilder') }}</button>
         </template>
@@ -77,6 +77,13 @@
 
       <div v-else-if="page" class="fwcmp-tablewrap">
         <div class="fwcmp-hint fwcmp-list__scope">{{ scopeText }}</div>
+        <div v-if="segmentWaits" class="fwcmp-hint">{{ tr('ResultsSegmentNotProcessed') }}</div>
+        <div v-if="resultsFailed" class="fwcmp-msg fwcmp-msg--warning" role="status">
+          {{ tr('ResultsUnavailable') }}
+          <button type="button" class="btn btn-outline" @click="retryResults">
+            {{ tr('Retry') }}
+          </button>
+        </div>
         <table v-content-table class="entityTable dataTable fwcmp-table">
           <thead>
             <tr>
@@ -216,15 +223,18 @@
                     <template v-else>
                       {{ tr('MarkLiveConfirm') }}
                       <button
-                        ref="sentYes"
                         type="button"
-                        class="btn fwcmp-primary"
+                        class="btn fwci-primary"
                         :disabled="busy === sent.idLink"
                         @click="markLive(sent.idLink)"
                       >{{ tr('MarkLiveYes') }}</button>
-                      <button type="button" class="btn btn-outline" @click="sent = null">
-                        {{ tr('Cancel') }}
-                      </button>
+                      <!-- the step cannot be undone: the focus goes to Cancel -->
+                      <button
+                        ref="sentCancel"
+                        type="button"
+                        class="btn btn-outline"
+                        @click="sent = null"
+                      >{{ tr('Cancel') }}</button>
                     </template>
       </div>
               </td>
@@ -327,6 +337,8 @@ export default defineComponent({
   props: {
     idSite: { type: Number, required: true },
     canWrite: { type: Boolean, default: false },
+    /** whether Matomo archives a segment on request; otherwise its numbers wait for archiving */
+    segmentReports: { type: Boolean, default: false },
     /** the feedback row at the end of the page (Feinwerk kit); null in Widgetize embeds */
     feedback: { type: Object as PropType<FeedbackSettings | null>, default: null },
     /** the kit's tip line after the feedback row (Promo\PromoLine); null: none */
@@ -397,6 +409,10 @@ export default defineComponent({
     limit(): number {
       return LIMIT;
     },
+    /** a segment is chosen that Matomo only processes in its archiving run */
+    segmentWaits(): boolean {
+      return !this.segmentReports && `${MatomoUrl.parsed.value.segment || ''}` !== '';
+    },
     scopeText(): string {
       return scopeText(this.tr);
     },
@@ -435,6 +451,12 @@ export default defineComponent({
       this.resultsFailed = false;
       fetchLinks(this.idSite, this.status, this.search, LIMIT, Math.max(0, from)).then((page) => {
         if (current !== loadCount) {
+          return;
+        }
+        // the last page emptied (its last link archived here or elsewhere): show the page left
+        const last = Math.floor(Math.max(0, page.total - 1) / LIMIT) * LIMIT;
+        if (page.links.length === 0 && page.offset > last) {
+          this.load(last);
           return;
         }
         this.page = page;
@@ -476,6 +498,14 @@ export default defineComponent({
           this.resultsFailed = true;
         }
       });
+    },
+    /** reads the numbers of the page shown again */
+    retryResults() {
+      if (!this.page) {
+        return;
+      }
+      this.resultsFailed = false;
+      this.loadResults(loadCount, this.page);
     },
     resultOf(link: Link): LinkResult | null {
       return this.results ? this.results[link.idLink] || null : null;
@@ -593,8 +623,10 @@ export default defineComponent({
       }
       this.sent.confirming = true;
       this.$nextTick(() => {
-        const button = this.$refs.sentYes as HTMLElement | undefined;
-        if (button) {
+        // a ref inside v-for is a list
+        const ref = this.$refs.sentCancel as HTMLElement | HTMLElement[] | undefined;
+        const button = Array.isArray(ref) ? ref[0] : ref;
+        if (button && typeof button.focus === 'function') {
           button.focus();
         }
       });
@@ -670,6 +702,8 @@ export default defineComponent({
         category: 'FeinwerkCampaignManager_Campaigns',
         subcategory: 'FeinwerkCampaignManager_LinkBuilder',
         idLink: idLink || null,
+        // a campaign handed over earlier (overview "New link") must not fill an unrelated new link
+        campaign: null,
       });
     },
   },

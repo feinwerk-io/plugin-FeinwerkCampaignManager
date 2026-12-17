@@ -12,6 +12,7 @@ namespace Piwik\Plugins\FeinwerkCampaignManager\Model;
 use Piwik\Container\StaticContainer;
 use Piwik\Log\LoggerInterface;
 use Piwik\Plugins\FeinwerkCampaignManager\Campaign\CampaignKey;
+use Piwik\Plugins\FeinwerkCampaignManager\Campaign\Overview;
 use Piwik\Plugins\FeinwerkCampaignManager\Link\NearDuplicates;
 
 /**
@@ -41,11 +42,17 @@ class Suggestions
             StaticContainer::get(LoggerInterface::class)->warning('FeinwerkCampaignManager: campaign suggestions not read: {message}', ['message' => $e->getMessage()]);
             return [];
         }
-        $savedKeys = array_flip(array_map([CampaignKey::class, 'of'], $saved));
+        $savedKeys = [];
+        foreach ($saved as $value) {
+            // also as Matomo's reports show it ("summer+sale" as "summer sale")
+            $savedKeys[CampaignKey::of((string) $value)] = true;
+            $savedKeys[Overview::reportKey(CampaignKey::of((string) $value))] = true;
+        }
+        $near = NearDuplicates::of($saved);
         $out = [];
         foreach ($counted as $key => $numbers) {
             $key = (string) $key;
-            if ((int) $numbers['visits'] <= 0 || isset($savedKeys[$key]) || NearDuplicates::find($key, $saved) !== null) {
+            if ((int) $numbers['visits'] <= 0 || isset($savedKeys[$key]) || $near->nearest($key) !== null) {
                 continue;
             }
             $out[$key] = (int) $numbers['visits'];

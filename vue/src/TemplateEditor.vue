@@ -134,7 +134,7 @@
         @keydown.esc="onEscape"
       >
         <span>{{ tr('TemplatesResetConfirm') }}</span>
-        <button type="button" class="btn fwcmp-primary" :disabled="busy" @click="reset">
+        <button type="button" class="btn fwci-primary" :disabled="busy" @click="reset">
           {{ tr('TemplatesResetYes') }}
         </button>
         <button

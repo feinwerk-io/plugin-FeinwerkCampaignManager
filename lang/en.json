@@ -588,6 +588,10 @@
         "TemplateDiscardYes": "Discard",
         "TemplateKeepEditing": "Keep editing",
         "TemplateDeleteThis": "Delete this template",
-        "PlaceholdersRemove": "Remove the placeholders"
+        "PlaceholdersRemove": "Remove the placeholders",
+        "ShowAllCount": "Show all (%s)",
+        "PlatformRevokeNotConfirmed": "Disconnected here. Feinwerk Campaigns did not confirm the disconnection, so please also remove the connection there, in the settings of your workspace.",
+        "AllCampaignsArchived": "All campaigns of this website are archived. You can find them under \"Show archived campaigns\".",
+        "ResultsSegmentNotProcessed": "Matomo counts the numbers of a segment only once it has processed the segment. Until then the links can show 0 for this segment."
     }
 }

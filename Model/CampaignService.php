@@ -40,6 +40,9 @@ class CampaignService
     }
 
     /**
+     * The segment applies to the numbers of the period only: phase, recent visits, warnings and goal progress are a
+     * campaign's own and count all visits (and a segment would make Matomo archive the whole day window).
+     *
      * @param string $status active, archived or all
      * @return list<array> rows of Overview::build
      */
@@ -47,16 +50,17 @@ class CampaignService
     {
         $details = $this->domainDetails($idSite);
         $today = $this->today->forSite($idSite);
-        [$from, $to] = Overview::window($details, $today);
+        $workspace = $this->workspace->forSite($idSite);
+        [$from, $to] = Overview::window($details, $today, $workspace, $status);
         return Overview::build(
             $details,
             $this->linkCounts($idSite),
             $this->reports->forPeriod($idSite, $period, $date, $segment),
-            $this->reports->daily($idSite, $from, $to, $segment),
+            $this->reports->daily($idSite, $from, $to, ''),
             $today,
             $status,
             $this->linkStates($idSite, $today),
-            $this->workspace->forSite($idSite)
+            $workspace
         );
     }
 
@@ -67,14 +71,29 @@ class CampaignService
     public function one(int $idSite, string $campaign, string $period, string $date, string $segment): array
     {
         $key = $this->key($campaign);
+        return $this->rowOf($idSite, $key, $this->reports->forPeriod($idSite, $period, $date, $segment));
+    }
+
+    /**
+     * The row of one campaign key with the numbers of its period already read (with the page's segment); reads only
+     * this key's days, without segment (see overview()).
+     *
+     * @param array<string, array> $numbers report key => numbers of the period (only the key's report form,
+     *        Overview::reportKey(), is used)
+     * @throws NotFoundException as one()
+     */
+    public function rowOf(int $idSite, string $key, array $numbers): array
+    {
         $details = array_intersect_key($this->domainDetails($idSite), [$key => true]);
         $links = array_intersect_key($this->linkCounts($idSite), [$key => true]);
-        $numbers = array_intersect_key($this->reports->forPeriod($idSite, $period, $date, $segment), [$key => true]);
+        $reported = Overview::reportKey($key);
+        $numbers = array_intersect_key($numbers, [$reported => true]);
         $today = $this->today->forSite($idSite);
-        [$from, $to] = Overview::window($details, $today);
-        $daily = $this->reports->daily($idSite, $from, $to, $segment);
-        $states = array_intersect_key($this->linkStates($idSite, $today), [$key => true]);
         $workspace = array_intersect_key($this->workspace->forSite($idSite), [$key => true]);
+        // one campaign, shown whatever its state: its own days count, archived or not
+        [$from, $to] = Overview::window($details, $today, $workspace, 'all');
+        $daily = $this->reports->daily($idSite, $from, $to, '', [$reported]);
+        $states = array_intersect_key($this->linkStates($idSite, $today), [$key => true]);
         foreach (Overview::build($details, $links, $numbers, $daily, $today, 'all', $states, $workspace) as $row) {
             if ($row['campaign'] === $key) {
                 return $row;
@@ -169,12 +188,8 @@ class CampaignService
             $goals = 0;
         }
         $links = array_sum($this->linkCounts($idSite));
-        $details = 0;
-        foreach ($this->dao->all($idSite) as $row) {
-            if ($row['archived_at'] === null) {
-                $details++;
-            }
-        }
+        // archived campaigns had their details too: the step stays done when every campaign is archived
+        $details = count($this->dao->all($idSite));
         $mcr = PluginManager::getInstance()->isPluginActivated(InstanceContext::MCR) ? 1 : 0;
         // Marketing Campaigns Reporting is recommended, not required: the checklist is complete without it
         $items = [
@@ -190,6 +205,12 @@ class CampaignService
             }
         }
         return ['complete' => $complete, 'items' => $items];
+    }
+
+    /** @return array<string, mixed>|null the details of one key as Overview reads them, null without details */
+    public function detailsFor(int $idSite, string $key): ?array
+    {
+        return $this->domainDetails($idSite)[$key] ?? null;
     }
 
     /** @return array<string, array> key => the details as Overview reads them */
@@ -287,9 +308,13 @@ class CampaignService
         }
         $idGoal = $v['idgoal'];
         $idGoal = $idGoal === null || trim((string) $idGoal) === '' ? null : trim((string) $idGoal);
-        if ($idGoal !== null) {
-            if (!preg_match('/^\d{1,9}$/', $idGoal) || !in_array((int) $idGoal, $this->goalIds($idSite), true)) {
-                throw new InvalidInputException($this->messages->invalidValue('idGoal', $idGoal, array_map('strval', $this->goalIds($idSite))));
+        // the stored goal sent back unchanged stays valid, also after it was deleted in Matomo (else no other detail of
+        // the campaign could change any more)
+        $unchanged = $current !== null && $current['idgoal'] !== null && (string) $current['idgoal'] === $idGoal;
+        if ($idGoal !== null && !$unchanged) {
+            $goalIds = $this->goalIds($idSite);
+            if (!preg_match('/^\d{1,9}$/', $idGoal) || !in_array((int) $idGoal, $goalIds, true)) {
+                throw new InvalidInputException($this->messages->invalidValue('idGoal', $idGoal, array_map('strval', $goalIds)));
             }
         }
         if ($metric === 'none') {

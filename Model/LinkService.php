@@ -117,7 +117,8 @@ class LinkService
         $fingerprint = Fingerprint::of($idSite, $url);
         $same = $this->dao->findByFingerprint($idSite, $fingerprint);
         if ($same !== null) {
-            $this->dao->update($idSite, (int) $same['idlink'], $platform + ['updated_by' => $login, 'updated_at' => $now]);
+            // created again in the workspace: an archived copy here comes back, as the person just made the link
+            $this->dao->update($idSite, (int) $same['idlink'], $platform + ['archived_at' => null, 'updated_by' => $login, 'updated_at' => $now]);
             return ['row' => $this->get($idSite, (int) $same['idlink']), 'existed' => true];
         }
         $row = [
@@ -215,7 +216,8 @@ class LinkService
      */
     public function update(int $idSite, int $idLink, ?string $targetUrl, ?string $setKey, array $values, ?string $startDate, ?string $endDate, ?string $note, string $login, string $now): array
     {
-        $current = $this->detector->refresh($idSite, [$this->get($idSite, $idLink)], $now)[0];
+        // a save always looks: the lock must hold the moment a first visit is counted
+        $current = $this->detector->refresh($idSite, [$this->get($idSite, $idLink)], $now, true)[0];
         if (LinkStatus::isLocked(LinkLiveDetector::status($current, $this->today->forSite($idSite)))) {
             $changed = $this->lockedChanges($idSite, $current, $targetUrl, $setKey, $values);
             if ($changed !== []) {
@@ -251,7 +253,8 @@ class LinkService
         if ($givenId !== null && !($generated && trim($givenId) === (string) $current['campaign_id'])) {
             $generated = false;
         }
-        $generatedId = $generated ? $merged[Fields::ID] : '';
+        // the stored ID, not the value as sent (which may carry spaces around it)
+        $generatedId = $generated ? (string) $current['campaign_id'] : '';
         if ($generated) {
             $merged[Fields::ID] = '';
         }
@@ -385,7 +388,6 @@ class LinkService
         return $row;
     }
 
-    /** @return array{0: ?string, 1: ?string} */
     /**
      * Note and dates of a platform link, checked before the platform is asked (a link created there is live at once).
      *
@@ -398,6 +400,7 @@ class LinkService
         return [$startDate, $endDate, $this->note($note)];
     }
 
+    /** @return array{0: ?string, 1: ?string} */
     private function dates(string $start, string $end): array
     {
         $start = trim($start);

@@ -27,6 +27,7 @@ class PluginFeedback
     /** the questions (store "topic") this plugin asks; the API accepts only these */
     public const TOPICS = ['overview', 'link_builder', 'saved_links', 'data_quality', 'campaign_pages'];
     public const DEFAULT_STORE = 'https://plugins.feinwerk.io';
+    private const CONNECTOR_FACTORY = '\\Piwik\\Plugins\\FeinwerkMarketplaceConnector\\MarketplaceClientFactory';
     private const TIMEOUT = 3; // seconds; the same in every plugin (feedback kit)
     /**
      * Sent instead of the visitor's browser string: without it Matomo's HTTP client forwards the browser's full
@@ -161,18 +162,28 @@ class PluginFeedback
             && !in_array(strtolower(trim((string) $value)), ['0', '', 'off', 'no', 'false'], true);
     }
 
-    /** The store the connector talks to (a test store too), else Feinwerk's store. */
-    public static function endpoint(): string
+    /**
+     * The store the connector talks to (a test store too), else Feinwerk's store.
+     *
+     * @param string $factoryClass the connector's factory; another class only in tests
+     * @param (callable(): bool)|null $isActivated whether the connector is activated (null: ask Matomo)
+     */
+    public static function endpoint(string $factoryClass = self::CONNECTOR_FACTORY, ?callable $isActivated = null): string
     {
-        $factory = '\Piwik\Plugins\FeinwerkMarketplaceConnector\MarketplaceClientFactory';
         $base = '';
         try {
-            if (class_exists($factory) && method_exists($factory, 'url')) {
-                $base = (string) $factory::url();
+            $isActivated = $isActivated ?? static function (): bool {
+                return \Piwik\Plugin\Manager::getInstance()->isPluginActivated('FeinwerkMarketplaceConnector');
+            };
+            // a deactivated connector's settings do not count (and its class is not loaded)
+            if ($isActivated() && class_exists($factoryClass) && method_exists($factoryClass, 'url')) {
+                $base = (string) $factoryClass::url();
             }
         } catch (\Throwable $e) {
+            // an older or broken connector (e.g. a missing setting is a PHP Error): Feinwerk's store
             $base = '';
         }
+
         return rtrim($base !== '' ? $base : self::DEFAULT_STORE, '/') . '/api/v1/feedback';
     }
 

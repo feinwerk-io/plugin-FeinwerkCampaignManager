@@ -10,6 +10,8 @@
 namespace Piwik\Plugins\FeinwerkCampaignManager\Platform;
 
 use Piwik\Cache;
+use Piwik\Log\LoggerInterface;
+use Piwik\Container\StaticContainer;
 use Piwik\Plugins\SitesManager\Model as SitesModel;
 
 /**
@@ -133,19 +135,40 @@ class PlatformService
         return ['result' => 'connected', 'error' => '', 'workspace' => $connection->workspaceName];
     }
 
-    /** Revokes the token on the platform (best effort) and removes it here in any case. */
-    public function disconnect(): void
+    /**
+     * Revokes the token on the platform (best effort) and removes it here in any case.
+     *
+     * @return bool true when nothing is left on the platform: it confirmed the revoke, it no longer knows the token
+     *              (removed there already), or there was no connection; false when it did not answer or refused
+     */
+    public function disconnect(): bool
     {
         $connection = $this->store->connection();
+        $revoked = $connection === null;
         if ($connection !== null) {
             try {
                 $this->client->disconnect($connection->token);
+                $revoked = true;
             } catch (PlatformError $e) {
+                // an unknown or revoked token: the connection is gone there already
+                $revoked = $e->error === 'unauthorized';
+                if (!$revoked) {
+                    StaticContainer::get(LoggerInterface::class)->warning(
+                        'FeinwerkCampaignManager: the platform did not confirm the revoke of the connection, remove it in Feinwerk Campaigns: {message}',
+                        ['message' => $e->getMessage()]
+                    );
+                }
+            } catch (\Throwable $e) {
                 // gone locally all the same; the platform's own list lets people remove it there
+                StaticContainer::get(LoggerInterface::class)->warning(
+                    'FeinwerkCampaignManager: the platform did not confirm the revoke of the connection, remove it in Feinwerk Campaigns: {message}',
+                    ['message' => $e->getMessage()]
+                );
             }
         }
         $this->store->removeConnection();
         $this->clearCache($connection);
+        return $revoked;
     }
 
     /**
@@ -233,8 +256,9 @@ class PlatformService
         $out['canBuy'] = !empty($status['can_buy']);
         $links = is_array($status['links'] ?? null) ? $status['links'] : [];
         $out['links'] = [
-            'app' => self::platformLink($links['app'] ?? null),
-            'buy' => $out['canBuy'] ? self::platformLink($links['buy'] ?? null) : null,
+            // only links into the platform itself are passed on to the browser
+            'app' => PlatformConfig::appLink($links['app'] ?? null),
+            'buy' => $out['canBuy'] ? PlatformConfig::appLink($links['buy'] ?? null) : null,
         ];
         $out['checkedAt'] = (string) ($status['_checkedAt'] ?? '');
 
@@ -389,7 +413,8 @@ class PlatformService
             $connection,
             'wscampaigns_' . $website['id'],
             self::WORKSPACE_CAMPAIGNS_TTL,
-            fn() => $this->campaignsOfWebsite($lang, '', $website['id'], 100)
+            // the same pages as the campaign picker: up to 500 campaigns, not only the first 100
+            fn() => $this->campaignsOfWebsite($lang, '', $website['id'], self::CAMPAIGN_PAGES * 100)
         );
     }
 
@@ -467,7 +492,7 @@ class PlatformService
         return ['link' => $answer['link'], 'existed' => !empty($answer['existed'])];
     }
 
-    /** @return array{body: string, contentType: string} the QR code file of a platform link */
+    /** @return array{body: string} the QR code file of a platform link */
     public function qr(string $platformLinkId, string $format): array
     {
         $connection = $this->working();
@@ -519,24 +544,9 @@ class PlatformService
         if (is_array($value)) {
             return $value;
         }
-        try {
-            $value = $load();
-        } catch (PlatformError $e) {
-            if ($e->connectionLost()) {
-                $this->remember($connection, 'lost', \Piwik\Date::now()->getDatetime());
-            } elseif ($e->error === 'blocked') {
-                $this->remember($connection, 'blocked', \Piwik\Date::now()->getDatetime());
-            }
-            throw $e;
-        }
+        $value = $this->guarded($connection, $load);
         $cache->save($key, $value, $ttl);
         return $value;
-    }
-
-    /** only links into the platform itself are passed on to the browser */
-    private static function platformLink($url): ?string
-    {
-        return PlatformConfig::appLink($url);
     }
 
     private function remember(ConnectionState $connection, string $state, string $at): ConnectionState

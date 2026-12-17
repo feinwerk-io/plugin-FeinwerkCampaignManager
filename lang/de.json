@@ -588,6 +588,10 @@
         "TemplateDiscardYes": "Verwerfen",
         "TemplateKeepEditing": "Weiter bearbeiten",
         "TemplateDeleteThis": "Diese Vorlage löschen",
-        "PlaceholdersRemove": "Platzhalter entfernen"
+        "PlaceholdersRemove": "Platzhalter entfernen",
+        "ShowAllCount": "Alle anzeigen (%s)",
+        "PlatformRevokeNotConfirmed": "Hier getrennt. Feinwerk Campaigns hat die Trennung nicht bestätigt. Bitte entfernen Sie die Verbindung auch dort, in den Einstellungen Ihres Arbeitsbereichs.",
+        "AllCampaignsArchived": "Alle Kampagnen dieser Website sind archiviert. Sie finden sie unter „Archivierte Kampagnen anzeigen“.",
+        "ResultsSegmentNotProcessed": "Matomo zählt die Zahlen eines Segments erst, wenn es das Segment verarbeitet hat. Bis dahin können die Links für dieses Segment 0 zeigen."
     }
 }

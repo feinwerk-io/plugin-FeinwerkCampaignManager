@@ -81,13 +81,13 @@
         <div v-if="!locked && confirmLiveAt === 'header'" class="fwcmp-confirm" role="group">
           <span>{{ tr('MarkLiveConfirm') }}</span>
           <button
-            ref="confirmHeader"
             type="button"
-            class="btn fwcmp-primary"
+            class="btn fwci-primary"
             :disabled="markingLive"
             @click="markLive"
           >{{ tr('MarkLiveYes') }}</button>
           <button
+            ref="confirmHeader"
             type="button"
             class="btn btn-outline"
             @click="confirmLiveAt = ''"
@@ -433,7 +433,7 @@
           <template #footer>
             <a
               v-if="platform.canConnect && platform.connectUrl"
-              class="btn fwcmp-primary"
+              class="btn fwci-primary"
               :href="platform.connectUrl"
             >{{ tr('PlatformConnect') }}</a>
             <span v-else class="fwcmp-hint">{{ tr('PlatformSuperUserConnects') }}</span>
@@ -442,7 +442,8 @@
       </section>
       <!-- connected, but the platform cannot be used now (lost, blocked, trial ended) -->
       <div
-        v-else-if="platform && platform.mode === 'connected' && !platform.connected && !editing"
+        v-else-if="canWrite && platform && platform.mode === 'connected' && !platform.connected
+          && !editing"
         class="fwcmp-hint fwcmp-platformlink__off"
       >
         {{ platformReasonText }}
@@ -569,7 +570,7 @@
           <!-- one filled button per screen: Save for writers, Copy for view-only users -->
           <button
             type="button"
-            :class="canWrite ? 'btn btn-outline' : 'btn fwcmp-primary'"
+            :class="canWrite ? 'btn btn-outline' : 'btn fwci-primary'"
             :disabled="!shownUrl"
             @click="copyLink"
           >{{ copyLabel }}</button>
@@ -577,7 +578,7 @@
           <button
             v-if="canWrite"
             type="button"
-            class="btn fwcmp-primary fwcmp-save"
+            class="btn fwci-primary fwcmp-save"
             :disabled="saving || !canSave"
             @click="save"
           >{{ editing ? tr('SaveChanges') : tr('SaveLink') }}</button>
@@ -599,13 +600,13 @@
         <div v-if="confirmLiveAt === 'result'" class="fwcmp-confirm" role="group">
           <span>{{ tr('MarkLiveConfirm') }}</span>
           <button
-            ref="confirmResult"
             type="button"
-            class="btn fwcmp-primary"
+            class="btn fwci-primary"
             :disabled="markingLive"
             @click="markLive"
           >{{ tr('MarkLiveYes') }}</button>
           <button
+            ref="confirmResult"
             type="button"
             class="btn btn-outline"
             @click="confirmLiveAt = ''"
@@ -1492,7 +1493,7 @@ export default defineComponent({
         // the save error stays as it is
       });
     },
-    /** "Als live markieren" asks first: it cannot be undone */
+    /** "Als live markieren" asks first: it cannot be undone, so the focus goes to Cancel */
     askLive(at: string) {
       if (!this.editing || this.dirty) {
         return;
@@ -1569,6 +1570,8 @@ export default defineComponent({
         category: CATEGORY,
         subcategory: 'FeinwerkCampaignManager_Links',
         idLink: null,
+        // the campaign the builder was opened with stays behind, not in the next "New link"
+        campaign: null,
       });
     },
     onToggleMore(event: Event) {

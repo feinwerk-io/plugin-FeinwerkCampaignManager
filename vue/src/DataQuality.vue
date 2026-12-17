@@ -29,8 +29,8 @@
         </div>
         <div class="fwcmp-quality__tile">
           <dt>{{ tr('UnexplainedTitle') }}</dt>
-          <dd class="fwcmp-quality__big">{{ number(issues.counts.unexplained) }}</dd>
-          <dd>{{ countText(issues.counts.unexplainedVisits, 'OneVisit', 'VisitsCount') }}</dd>
+          <dd class="fwcmp-quality__big">{{ number(issues.counts.unexplainedApart) }}</dd>
+          <dd>{{ countText(issues.counts.unexplainedApartVisits, 'OneVisit', 'VisitsCount') }}</dd>
         </div>
         <div class="fwcmp-quality__tile">
           <dt>{{ tr('VariantsTitle') }}</dt>
@@ -84,7 +84,6 @@
             <div class="fwcmp-hint fwcmp-variants__why">{{ whyRecommended(group) }}</div>
             <div class="fwcmp-card__actions">
               <button
-                v-if="canWrite"
                 type="button"
                 class="fwcmp-action"
                 :aria-label="tr('NewLinkFor', group.suggested)"
@@ -97,7 +96,7 @@
 
       <section class="fwcmp-phase" :aria-label="tr('UnexplainedTitle')">
         <h3 class="fwcmp-step__title">
-          {{ tr('UnexplainedTitle') }} ({{ issues.counts.unexplained - inGroupsCount }})
+          {{ tr('UnexplainedTitle') }} ({{ issues.counts.unexplainedApart }})
         </h3>
         <div class="fwcmp-hint fwcmp-quality__intro">{{ tr('UnexplainedIntro') }}</div>
         <div v-if="!unexplainedRows.length" class="fwcmp-quality__none">
@@ -115,7 +114,6 @@
             </div>
             <div class="fwcmp-card__actions">
               <button
-                v-if="canWrite"
                 type="button"
                 class="fwcmp-action"
                 :aria-label="tr('NewLinkFor', row.value)"
@@ -256,7 +254,6 @@ export default defineComponent({
         this.number(campaignVisits - unexplainedVisits),
       );
     },
-    /** value => the recommended spelling of its group, for values that are a variant of another */
     /** the unexplained values that are no spelling variant (those stand in their group) */
     unexplainedRows(): QualityIssues['unexplained'] {
       return this.issues ? this.issues.unexplained.filter((r) => !this.inGroups[r.value]) : [];
@@ -268,19 +265,17 @@ export default defineComponent({
       }));
       return out;
     },
-    /** unexplained values left out above because their group shows them */
-    inGroupsCount(): number {
-      return this.issues ? this.issues.unexplained.length - this.unexplainedRows.length : 0;
-    },
+    /** values of the list beyond the 50 the API answers, variant groups' values not counted */
     hiddenUnexplained(): number {
-      return this.issues ? this.issues.counts.unexplained - this.issues.unexplained.length : 0;
+      return this.issues
+        ? Math.max(0, this.issues.counts.unexplainedApart - this.unexplainedRows.length) : 0;
     },
     hiddenVisits(): number {
       if (!this.issues) {
         return 0;
       }
-      const shown = this.issues.unexplained.reduce((sum, r) => sum + r.visits, 0);
-      return this.issues.counts.unexplainedVisits - shown;
+      const shown = this.unexplainedRows.reduce((sum, r) => sum + r.visits, 0);
+      return Math.max(0, this.issues.counts.unexplainedApartVisits - shown);
     },
   },
   methods: {

@@ -23,6 +23,7 @@ use Piwik\Plugins\FeinwerkCampaignManager\Link\LinkStatus;
  * ID, or else with the row's QUIET_DAYS_BEFORE days before the creation day readable (within Overview::MAX_DAYS). For
  * those, one report request (two with Marketing Campaigns Reporting) over their days, all visits; none when no draft
  * qualifies.
+ * Reads look at a draft at most every DraftCheckThrottle::seconds(); a save looks every time.
  * Fails soft: when the reports cannot be read, the links stay as they are.
  */
 class LinkLiveDetector
@@ -31,15 +32,17 @@ class LinkLiveDetector
         private LinkDao $dao,
         private LinkReports $reports,
         private InstanceContext $context,
-        private Today $today
+        private Today $today,
+        private DraftCheckThrottle $throttle
     ) {
     }
 
     /**
      * @param list<array> $rows link rows (LinkDao)
+     * @param bool $everyTime false for reads: drafts looked at a moment ago are skipped (DraftCheckThrottle)
      * @return list<array> the same rows, live_at set where a first visit made a draft live
      */
-    public function refresh(int $idSite, array $rows, string $now): array
+    public function refresh(int $idSite, array $rows, string $now, bool $everyTime = false): array
     {
         $today = $this->today->forSite($idSite);
         $drafts = [];
@@ -78,19 +81,31 @@ class LinkLiveDetector
                 }
                 $eligible[$i] = [$basis, $created, $quietFrom];
             }
+            $clock = time();
+            if (!$everyTime && $eligible !== []) {
+                $ids = [];
+                foreach (array_keys($eligible) as $i) {
+                    $ids[(int) $rows[$i]['idlink']] = $i;
+                }
+                foreach ($this->throttle->recent($idSite, array_keys($ids), $clock) as $idLink) {
+                    unset($eligible[$ids[$idLink]]);
+                }
+            }
             if ($eligible === []) {
                 return $rows;
             }
             $from = min(array_column($eligible, 2));
+            $wanted = [];
             $withKeywords = false;
             $withLinkIds = false;
             $withCampaigns = false;
             foreach ($eligible as [$basis]) {
+                $wanted[$basis->id()] = true;
                 $withKeywords = $withKeywords || $basis->type === LinkBasis::CAMPAIGN_KEYWORD;
                 $withLinkIds = $withLinkIds || $basis->type === LinkBasis::LINK_ID;
                 $withCampaigns = $withCampaigns || $basis->type !== LinkBasis::LINK_ID;
             }
-            $daily = $this->reports->dailyVisits($idSite, $from, $today, $withKeywords, $withLinkIds, $withCampaigns);
+            $daily = $this->reports->dailyVisits($idSite, $from, $today, $withKeywords, $withLinkIds, $withCampaigns, $wanted);
         } catch (\Throwable $e) {
             StaticContainer::get(LoggerInterface::class)->warning('FeinwerkCampaignManager: first visits of draft links not read: {message}', ['message' => $e->getMessage()]);
             return $rows;
@@ -123,6 +138,13 @@ class LinkLiveDetector
             }
         }
         $this->dao->markLive($idSite, $live, LinkStatus::REASON_VISIT, $now);
+        $stillDrafts = [];
+        foreach (array_keys($eligible) as $i) {
+            if (!isset($live[(int) $rows[$i]['idlink']])) {
+                $stillDrafts[] = (int) $rows[$i]['idlink'];
+            }
+        }
+        $this->throttle->remember($idSite, $stillDrafts, $clock);
         return $rows;
     }
 

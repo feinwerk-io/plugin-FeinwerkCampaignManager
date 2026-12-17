@@ -21,7 +21,8 @@ use Piwik\Plugins\FeinwerkCampaignManager\Link\LinkShares;
  * The numbers of one campaign over its own days (the campaign page): from its start date, or else its first visit in
  * the days that can be read, to its end date or today, at most Overview::MAX_DAYS. Day archives only, so cron archiving
  * is enough: the campaign report per day, its saved links' numbers over the same days, and for links counted by their
- * own link ID the last day with a visit.
+ * own link ID the last day with a visit. Every report is read once per page and kept only for this campaign's rows; the
+ * goal counts over the same days as the numbers, so an older campaign's result does not depend on today's window.
  */
 class CampaignResults
 {
@@ -50,6 +51,11 @@ class CampaignResults
         if ($key === '') {
             throw new InvalidInputException($this->messages->campaignRequired());
         }
+        if (mb_strlen($key, 'UTF-8') > CampaignService::TEXT_MAX) {
+            throw new InvalidInputException($this->messages->textTooLong('campaign', CampaignService::TEXT_MAX));
+        }
+        // the label Matomo's reports count the value under ("summer+sale" as "summer sale")
+        $reported = Overview::reportKey($key);
         $today = $this->today->forSite($idSite);
         $details = $this->detailsOf($idSite, $key);
         $start = $details['startDate'] ?? null;
@@ -66,11 +72,14 @@ class CampaignResults
             $to = $start;
         } else {
             $readFrom = max($start ?? $cap, $cap);
-            $daily = $this->reports->daily($idSite, $readFrom, $to, $segment);
+            $daily = $this->reports->daily($idSite, $readFrom, $to, $segment, [$reported]);
             ksort($daily);
+            // the campaign's own days, first visit and goal count all visits; the numbers shown keep the segment
+            $plain = $segment === '' ? $daily : $this->reports->daily($idSite, $readFrom, $to, '', [$reported]);
+            ksort($plain);
             $firstVisit = null;
-            foreach ($daily as $day => $numbers) {
-                $n = $numbers[$key] ?? null;
+            foreach ($plain as $day => $numbers) {
+                $n = $numbers[$reported] ?? null;
                 if ($firstVisit === null && $n !== null && (int) $n['visits'] > 0) {
                     $firstVisit = (string) $day;
                 }
@@ -81,26 +90,42 @@ class CampaignResults
                 if ((string) $day < $from) {
                     continue;
                 }
-                $n = $numbers[$key] ?? ['visits' => 0, 'conversions' => 0, 'revenue' => 0.0];
+                $n = $numbers[$reported] ?? ['visits' => 0, 'conversions' => 0, 'revenue' => 0.0];
                 $series[] = ['day' => (string) $day, 'visits' => (int) $n['visits'], 'conversions' => (int) $n['conversions'], 'revenue' => round((float) $n['revenue'], 2)];
             }
         }
 
-        // not started: the row only for its details and phase (today's numbers are zero for it anyway)
+        // the period numbers of the row are the series' (not started: none yet)
+        $numbers = ['visits' => 0, 'conversions' => 0, 'revenue' => 0.0, 'goals' => []];
+        foreach ($daily ?? [] as $day => $byKey) {
+            $n = $byKey[$reported] ?? null;
+            if ($n === null || (string) $day < $from) {
+                continue;
+            }
+            $numbers['visits'] += (int) $n['visits'];
+            $numbers['conversions'] += (int) $n['conversions'];
+            $numbers['revenue'] += (float) $n['revenue'];
+        }
         try {
-            $row = $start !== null && $start > $today
-                ? $this->campaigns->one($idSite, $key, 'day', $today, $segment)
-                : $this->campaigns->one($idSite, $key, 'day', $from . ',' . $to, $segment);
+            $row = $this->campaigns->rowOf($idSite, $key, $numbers['visits'] > 0 ? [$reported => $numbers] : []);
         } catch (NotFoundException $e) {
             throw new NotFoundException($this->messages->campaignNoData($key, $idSite));
         }
+        $notStarted = $start !== null && $start > $today;
+        $goalDetails = $this->campaigns->detailsFor($idSite, $key);
+        if (!$notStarted && $goalDetails !== null && isset($readFrom)) {
+            $goalDetails['startDate'] = $row['startDate'];
+            $goalDetails['endDate'] = $row['endDate'];
+            $row['goal'] = Overview::goal($goalDetails, $plain, $reported, $readFrom, $today);
+        }
         $links = $this->detector->refresh($idSite, $this->links->activeByCampaign($idSite, $key), $now);
         $results = [];
-        $linkDates = $start !== null && $start > $today ? $today : $from . ',' . $to;
-        foreach ($this->linkResults->forRows($idSite, $links, 'day', $linkDates, $segment) as $r) {
-            $results[$r['idLink']] = $r;
+        if (!$notStarted) {
+            foreach ($this->linkResults->forRows($idSite, $links, 'day', $from . ',' . $to, $segment) as $r) {
+                $results[$r['idLink']] = $r;
+            }
         }
-        $lastVisits = $this->lastVisits($idSite, $links, $from, $to);
+        $lastVisits = $notStarted ? [] : $this->lastVisits($idSite, $links, $from, $to);
 
         $warnings = [];
         $linkRows = [];
@@ -108,7 +133,8 @@ class CampaignResults
             $id = (int) $link['idlink'];
             $presented = LinkPresenter::link($link, $today);
             $last = $lastVisits[$id] ?? null;
-            if ($last !== null && $presented['status'] === 'live' && $last < Overview::addDays($today, -self::LINK_QUIET_DAYS)) {
+            // the days are read up to the campaign's end: after it, a quiet link says nothing
+            if ($last !== null && $to >= $today && $presented['status'] === 'live' && $last < Overview::addDays($today, -self::LINK_QUIET_DAYS)) {
                 $warnings[] = ['code' => 'link_quiet', 'idLink' => $id, 'lastVisitDay' => $last];
             }
             $linkRows[] = ['link' => $presented, 'results' => $results[$id] ?? null, 'lastVisitDay' => $last];
@@ -155,9 +181,12 @@ class CampaignResults
             return [];
         }
         $ids = [];
+        // the rows of all the campaign's links, as LinkResults asks for them: without a segment one read serves both
+        $wanted = [];
         $shares = new LinkShares($this->links->basisValues($idSite));
         foreach ($links as $link) {
             $basis = LinkBasis::of((string) $link['campaign'], (string) $link['keyword'], (string) $link['campaign_id'], true);
+            $wanted[$basis->id()] = true;
             // only an ID no other saved link carries says something about this one link
             if ($basis->type === LinkBasis::LINK_ID && $shares->count($basis) === 1) {
                 $ids[(int) $link['idlink']] = $basis->id();
@@ -166,7 +195,7 @@ class CampaignResults
         if ($ids === []) {
             return [];
         }
-        $daily = $this->linkReports->dailyVisits($idSite, $from, $to, false, true, false);
+        $daily = $this->linkReports->dailyVisits($idSite, $from, $to, false, true, false, $wanted);
         krsort($daily);
         $out = [];
         foreach ($ids as $idLink => $basisId) {

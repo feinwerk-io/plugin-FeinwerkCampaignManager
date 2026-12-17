@@ -19,6 +19,8 @@ class Store
 {
     public const CONNECTION = 'fw_campaignmanager_platform';
     public const PENDING = 'fw_campaignmanager_connect';
+    /** set with the first connection and kept after a disconnect: this Matomo has been connected once */
+    public const CONNECTED_ONCE = 'fw_campaignmanager_connected_once';
     /** the platform keeps a connect request 48 hours after a sign-up, so the return may come that late */
     public const PENDING_SECONDS = 172800;
 
@@ -34,6 +36,17 @@ class Store
     public function saveConnection(ConnectionState $connection): void
     {
         Option::set(self::CONNECTION, (string) json_encode($connection->toStored()));
+        Option::set(self::CONNECTED_ONCE, '1');
+    }
+
+    /** whether this Matomo has been connected to the platform at some time, whatever its state now */
+    public function connectedOnce(): bool
+    {
+        try {
+            return Option::get(self::CONNECTED_ONCE) === '1' || $this->connection() !== null;
+        } catch (\Throwable $e) {
+            return false;
+        }
     }
 
     /**
@@ -54,6 +67,10 @@ class Store
 
     public function removeConnection(): void
     {
+        // a connection made before the flag existed is remembered on its way out
+        if ($this->connection() !== null) {
+            Option::set(self::CONNECTED_ONCE, '1');
+        }
         Option::delete(self::CONNECTION);
     }
 

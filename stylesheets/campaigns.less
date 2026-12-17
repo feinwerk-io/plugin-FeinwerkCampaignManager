@@ -323,6 +323,7 @@ select.fwcmp-input option {
   margin: 8px 0 4px auto;
 }
 
+// Matomo 6 gives table cells more padding: a table wider than its card scrolls instead of being cut
 .fwcmp-tablewrap {
   max-width: 100%;
   overflow-x: auto;
@@ -346,8 +347,7 @@ select.fwcmp-input option {
 }
 
 .fwcmp-table__note,
-.fwcmp-table__by,
-.fwcmp-table__shared {
+.fwcmp-table__by {
   display: block;
   max-width: 320px;
   font-size: 12px;
@@ -668,6 +668,18 @@ table.fwcmp-table th.fwcmp-table__actions {
 
 .fwcmp-phase {
   margin: 0 0 24px;
+}
+
+.fwcmp-phase__more {
+  margin-top: 12px;
+}
+
+.fwcmp-platform__unconfirmed {
+  margin-bottom: 16px;
+
+  a {
+    margin-left: 8px;
+  }
 }
 
 .fwcmp-cards {
@@ -1172,6 +1184,19 @@ table.fwcmp-table th.fwcmp-table__actions {
   border-bottom: 1px solid var(--fwcmp-border);
 }
 
+@media (max-width: 600px) {
+  .fwcmp-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: 0;
+  }
+
+  .fwcmp-pages button.fwcmp-tab {
+    padding: 8px;
+    white-space: nowrap;
+  }
+}
+
 .fwcmp-pages button.fwcmp-tab {
   margin: 0 0 -1px;
   padding: 8px 14px;
@@ -1209,6 +1234,9 @@ table.fwcmp-table th.fwcmp-table__actions {
 
 .fwcmp-campaign__chart {
   min-height: 200px;
+  // a graph plotted for a wider page never widens the page
+  max-width: 100%;
+  overflow: hidden;
 }
 
 .fwcmp-pages h4.fwcmp-campaign__verdict {
@@ -1358,12 +1386,6 @@ table.fwcmp-table th.fwcmp-table__actions {
   html.fwcmp-printing .fwcmp-print-root .fwcmp-quality__tile {
     border-color: #999 !important;
   }
-}
-
-// Matomo 6 gives table cells more padding: a table wider than its card scrolls instead of being cut
-.fwcmp-tablewrap {
-  max-width: 100%;
-  overflow-x: auto;
 }
 
 // the connection to Feinwerk Campaigns: the admin page and the small status above each Campaigns page

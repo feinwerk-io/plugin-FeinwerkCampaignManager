@@ -23,7 +23,7 @@
       <code class="fwcmp-shortpill">{{ shortPill }}</code>
       <button
         type="button"
-        class="btn fwcmp-primary"
+        class="btn fwci-primary"
         @click="copy(part.shortUrl, 'short')"
       >{{ copied === 'short' ? tr('Copied') : tr('PlatformLinkCopyShort') }}</button>
     </div>
@@ -31,7 +31,7 @@
     <div class="fwcmp-actions">
       <button
         type="button"
-        :class="part && part.shortUrl ? 'btn btn-outline' : 'btn fwcmp-primary'"
+        :class="part && part.shortUrl ? 'btn btn-outline' : 'btn fwci-primary'"
         @click="copy(created.url, 'full')"
       >{{ copied === 'full' ? tr('Copied') : copyFullLabel }}</button>
     </div>
@@ -106,7 +106,7 @@
       <button
         ref="createButton"
         type="button"
-        class="btn fwcmp-primary"
+        class="btn fwci-primary"
         :disabled="!store.canCreate"
         aria-describedby="fwcmp-create-missing"
         @click="ask"
@@ -131,7 +131,7 @@
       <button
         ref="confirmButton"
         type="button"
-        class="btn fwcmp-primary"
+        class="btn fwci-primary"
         :class="{ 'fwcmp-btn--busy': store.creating }"
         :aria-disabled="store.creating ? 'true' : 'false'"
         @click="store.create()"
