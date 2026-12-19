@@ -1,5 +1,19 @@
 # Changelog
 
+## 5.6.0
+
+- One Campaigns page: the overview shows the campaigns as cards by phase or, with one switch, as a sortable table, and
+  each campaign opens its page there. The table has the cards' warnings and actions (new link, details, Matomo's visitor
+  log, archive or restore). The browser keeps the chosen view. The separate page All campaigns is gone; its addresses
+  and bookmarks open the overview.
+- With a segment that Matomo processes only in its archiving run, the overview, the campaign pages and the data quality
+  page say so, instead of showing zeros without a word.
+- Link builder: a campaign value with spaces or "+" gets a hint with a one-click fix, for example "Use
+  winter-sale-2026" for "Winter Sale 2026", so the same campaign keeps one spelling.
+- API documentation: previewPlatformLink and addPlatformLink say that shortLink and dynamicQr take 1 or 0, and
+  previewLink documents the new hint for values with spaces or "+" (not_clean).
+- Manual updates: replace the plugin's folder instead of copying the new files over it (README, Installation).
+
 ## 5.5.1
 
 - Websites with more campaign values than Matomo keeps per report: Matomo's row "Others" no longer appears as a

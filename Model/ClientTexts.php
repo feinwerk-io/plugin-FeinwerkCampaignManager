@@ -30,7 +30,7 @@ final class ClientTexts
         '/^Promo(?!Dismiss$)/',
         '/^Premium/',
         '/^(PluginName|SavedLinks|DataQuality|UrlBuilderNote)$/',
-        '/^(Overview|AllCampaigns|LinkBuilder|Links|DataQuality)Help$/',
+        '/^(Overview|LinkBuilder|Links|DataQuality)Help$/',
         '/^Platform(Menu|Disabled|WorkspaceEnded|Connected|Denied|StartAgain|ConnectFailed|BadMatomoUrl|Redirecting|Continue|NotConnectedApi|NoWebsite|RateLimited|NoQr)$/',
     ];
 

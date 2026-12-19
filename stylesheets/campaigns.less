@@ -567,12 +567,12 @@ table.fwcmp-table th.fwcmp-table__actions {
   margin-top: 24px;
 }
 
-// the overview
+// the overview: the buttons that create things on top
 .fwcmp-overview__bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 8px 16px;
   margin: 0 0 16px;
 }
@@ -581,6 +581,31 @@ table.fwcmp-table th.fwcmp-table__actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+// the scope of the numbers on the left, the view switch of the list on the right
+.fwcmp-overview__scopeline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin: 0 0 16px;
+}
+
+.fwcmp-overview__scopeline .fwcmp-overview__scope {
+  margin: 0;
+}
+
+// phones: the two buttons fill the row, side by side where their words fit, else one under the other
+@media (max-width: 600px) {
+  .fwcmp-overview__actions {
+    width: 100%;
+  }
+
+  .fwcmp-overview__actions .btn {
+    flex: 1 1 auto;
+  }
 }
 
 .fwcmp-overview .fwcmp-linkbutton,
@@ -1137,11 +1162,7 @@ table.fwcmp-table th.fwcmp-table__actions {
   color: var(--fwcmp-text-light);
 }
 
-// Campaigns > All campaigns and the campaign page
-.fwcmp-pages__scope {
-  margin: 0 0 12px;
-}
-
+// Campaigns > Overview: the campaign table and a campaign's page
 .fwcmp-crumbs {
   margin: 0 0 8px;
   font-size: 13px;
@@ -1295,7 +1316,7 @@ table.fwcmp-table th.fwcmp-table__actions {
 }
 
 
-// the tables of All campaigns and the campaign page stack on narrow screens: one block per row, each value with its
+// the campaign table and the tables of a campaign page stack on narrow screens: one block per row, each value with its
 // column name (the header row is hidden there)
 // the campaign tables stack up to 900 px: below that their columns (with revenue and the short link) no longer fit
 //
@@ -1356,7 +1377,7 @@ table.fwcmp-table th.fwcmp-table__actions {
   white-space: nowrap;
 }
 
-// printing: the copy of the summary at the top level of the page (CampaignPages beforePrint), dark on white
+// printing: the copy of the summary at the top level of the page (CampaignPage beforePrint), dark on white
 @media print {
   html.fwcmp-printing,
   html.fwcmp-printing body {
@@ -1577,7 +1598,7 @@ table.fwcmp-table th.fwcmp-table__actions {
   margin-left: 6px;
 }
 
-// a workspace campaign on a card and in the All campaigns table: a quiet link after the value that opens it in
+// a workspace campaign on a card and in the campaign table: a quiet link after the value that opens it in
 // Feinwerk Campaigns, with Matomo's outlink icon
 .fwcmp-applink {
   margin-left: 6px;
@@ -1728,6 +1749,13 @@ table.fwcmp-table th.fwcmp-table__actions {
   line-height: 1;
 }
 
+// a floating list (the table's row menus): placed by ActionMenu above everything, outside the table's scroll box
+.fwcmp-menu__list.fwcmp-menu__list--floating {
+  position: fixed;
+  left: auto;
+  z-index: 1000;
+}
+
 .fwcmp-menu__list {
   position: absolute;
   top: calc(100% + 4px);
@@ -1845,7 +1873,41 @@ table.fwcmp-table th.fwcmp-table__actions {
   margin: 0 0 12px;
 }
 
-// All campaigns: sortable column heads, the folded group of values only Matomo counted
+// the campaign value in the table stays one piece: on its own line under the name where it does not fit beside it
+.fwcmp-pages__table .fwcmp-card__value {
+  display: inline-block;
+  white-space: nowrap;
+}
+
+// stacked rows on narrow screens: a long value may wrap rather than leave the row
+@media (max-width: 900px) {
+  .fwcmp-pages__table .fwcmp-card__value {
+    white-space: normal;
+  }
+}
+
+// the campaign table's heads wrap, so a longer status cell never pushes the last one out of the card
+table.dataTable.fwcmp-pages__table th,
+table.dataTable.fwcmp-pages__table th .fwcmp-sort {
+  white-space: normal;
+}
+
+// the campaign table: a warning under the status
+.fwcmp-table__warning {
+  margin: 4px 0 0;
+  white-space: normal;
+}
+
+// a row's actions: a new link and the menu, side by side
+.fwcmp-table__rowactionsbox {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+// the campaign table: sortable column heads, the folded group of values only Matomo counted
 .fwcmp-pages__table th .fwcmp-sort {
   padding: 0;
   border: 0;

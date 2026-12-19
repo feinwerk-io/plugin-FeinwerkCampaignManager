@@ -10,19 +10,17 @@
 namespace Piwik\Plugins\FeinwerkCampaignManager\Categories;
 
 use Piwik\Category\Subcategory;
-use Piwik\Piwik;
 
-/** Campaigns > All campaigns: the table of campaigns and, with campaignPage in the hash, one campaign page */
+/**
+ * Retired on purpose. A file of this name belonged to an older version (the page All campaigns, now the overview's
+ * table view). An update that copies the new files over the old ones keeps old files; this inert class replaces the
+ * old one: an id of its own that no widget uses, so the page does not come back.
+ */
 class CampaignPagesSubcategory extends Subcategory
 {
-    public const ID = 'FeinwerkCampaignManager_AllCampaigns';
+    public const ID = 'FeinwerkCampaignManager_RetiredAllCampaigns';
 
     protected $categoryId = CampaignsCategory::ID;
     protected $id = self::ID;
-    protected $order = 7;
-
-    public function getHelp()
-    {
-        return '<p>' . Piwik::translate('FeinwerkCampaignManager_AllCampaignsHelp') . '</p>';
-    }
+    protected $order = 99;
 }

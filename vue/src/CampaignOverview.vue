@@ -4,304 +4,350 @@
   @link    https://matomo.org
   @license https://www.gnu.org/licenses/gpl-3.0.html GPL v3 or later
 
-  Campaigns > Overview: the setup checklist, the campaigns of the website by phase with the numbers
-  of the selected period (FeinwerkCampaignManager.getCampaigns), goal progress and warnings;
-  campaign details are created and changed in a side panel (addCampaign, updateCampaign).
+  Campaigns > Overview, the one Campaigns page: the setup checklist, the campaigns of the website
+  with the numbers of the selected period (FeinwerkCampaignManager.getCampaigns), goal progress and
+  warnings, as cards by phase or as one table (the switch, campaignsView in the hash); campaign
+  details are created and changed in a side panel (addCampaign, updateCampaign). With campaignPage
+  in the hash one campaign's page replaces the list (CampaignPage).
 -->
 <template>
   <div class="fwcmp-overview">
-    <div class="fwcmp-overview__bar">
-      <div class="fwcmp-hint fwcmp-overview__scope">{{ scopeText }}</div>
-      <div v-if="rows.length > 0 || showArchived" class="fwcmp-overview__actions">
-        <button
-          v-if="canWrite"
-          type="button"
-          class="btn fwci-primary"
-          @click="openPanel(null)"
-        >{{ tr('NewCampaign') }}</button>
-        <!-- "New link" for everyone, as on every page: the builder also builds and copies links
-          for users who cannot save them -->
-        <button
-          type="button"
-          class="btn btn-outline"
-          @click="openBuilder('')"
-        >{{ tr('NewLink') }}</button>
-      </div>
-    </div>
-
-    <section
-      v-if="checklistItems.length > 0"
-      class="fwcmp-checklist"
-      :class="{ 'fwcmp-checklist--compact': checklist && checklist.complete }"
-      :aria-label="tr('ChecklistTitle')"
-    >
-      <h3 v-if="checklist && !checklist.complete" class="fwcmp-step__title">
-        {{ tr('ChecklistTitle') }}
-      </h3>
-      <ul class="fwcmp-checklist__items">
-        <li
-          v-for="item in checklistItems"
-          :key="item.key"
-          :class="{ 'is-done': item.done }"
-        >
-          <span class="fwcmp-checklist__mark" aria-hidden="true">{{ item.done ? '✓' : '○' }}</span>
-          <span class="fwcmp-sr-only">{{ item.done ? tr('Done') : tr('Open') }}</span>
-          <span class="fwcmp-checklist__text">
-            <!-- "recommended" has one look on every page -->
-            <span
-              v-if="!item.required && !item.done"
-              class="fwcmp-badge fwcmp-badge--live"
-            >{{ tr('Recommended') }}</span>
-            {{ item.done ? tr(`Checklist_${item.key}`) : tr(`ChecklistTodo_${item.key}`) }}
-            <a
-              v-if="!item.done && item.key === 'goals'"
-              :href="goalsUrl"
-            >{{ tr('ChecklistGoalsAction') }}</a>
-            <a
-              v-if="!item.done && item.key === 'marketing_campaigns_reporting' && marketplaceUrl"
-              :href="marketplaceUrl"
-            >{{ tr('ChecklistMcrAction') }}</a>
-            <template v-if="!item.done && item.key === 'marketing_campaigns_reporting'
-              && !marketplaceUrl">{{ tr('ChecklistMcrAskSuperUser') }}</template>
+    <CampaignPage
+      v-if="campaignPage"
+      :id-site="idSite"
+      :can-write="canWrite"
+      :evolution-api-method="evolutionApiMethod"
+      :segment-reports="segmentReports"
+      :currency="currency"
+      :site-name="siteName"
+      :feedback="feedback"
+      :promo="promo"
+    />
+    <template v-else>
+      <div v-if="rows.length > 0 || showArchived" class="fwcmp-overview__bar">
+        <div class="fwcmp-overview__actions">
           <button
-            v-if="!item.done && item.key === 'saved_link'"
+            v-if="canWrite"
             type="button"
-            class="fwcmp-linkbutton"
+            class="btn fwci-primary"
+            @click="openPanel(null)"
+          >{{ tr('NewCampaign') }}</button>
+          <!-- "New link" for everyone, as on every page: the builder also builds and copies links
+            for users who cannot save them -->
+          <button
+            type="button"
+            class="btn btn-outline"
+            @click="openBuilder('')"
+          >{{ tr('NewLink') }}</button>
+        </div>
+      </div>
+
+      <section
+        v-if="checklistItems.length > 0"
+        class="fwcmp-checklist"
+        :class="{ 'fwcmp-checklist--compact': checklist && checklist.complete }"
+        :aria-label="tr('ChecklistTitle')"
+      >
+        <h3 v-if="checklist && !checklist.complete" class="fwcmp-step__title">
+          {{ tr('ChecklistTitle') }}
+        </h3>
+        <ul class="fwcmp-checklist__items">
+          <li
+            v-for="item in checklistItems"
+            :key="item.key"
+            :class="{ 'is-done': item.done }"
+          >
+            <span
+              class="fwcmp-checklist__mark"
+              aria-hidden="true"
+            >{{ item.done ? '✓' : '○' }}</span>
+            <span class="fwcmp-sr-only">{{ item.done ? tr('Done') : tr('Open') }}</span>
+            <span class="fwcmp-checklist__text">
+              <!-- "recommended" has one look on every page -->
+              <span
+                v-if="!item.required && !item.done"
+                class="fwcmp-badge fwcmp-badge--live"
+              >{{ tr('Recommended') }}</span>
+              {{ item.done ? tr(`Checklist_${item.key}`) : tr(`ChecklistTodo_${item.key}`) }}
+              <a
+                v-if="!item.done && item.key === 'goals'"
+                :href="goalsUrl"
+              >{{ tr('ChecklistGoalsAction') }}</a>
+              <a
+                v-if="!item.done && item.key === 'marketing_campaigns_reporting' && marketplaceUrl"
+                :href="marketplaceUrl"
+              >{{ tr('ChecklistMcrAction') }}</a>
+              <template v-if="!item.done && item.key === 'marketing_campaigns_reporting'
+                && !marketplaceUrl">{{ tr('ChecklistMcrAskSuperUser') }}</template>
+            <button
+              v-if="!item.done && item.key === 'saved_link'"
+              type="button"
+              class="fwcmp-linkbutton"
+              @click="openBuilder('')"
+            >{{ tr('OpenBuilder') }}</button>
+            <button
+              v-if="!item.done && item.key === 'campaign_details' && canWrite"
+              type="button"
+              class="fwcmp-linkbutton"
+              @click="openPanel(null)"
+            >{{ tr('NewCampaign') }}</button>
+            </span>
+          </li>
+        </ul>
+      </section>
+
+      <!-- the scope of the numbers, and next to the list the switch that changes its view -->
+      <div class="fwcmp-overview__scopeline">
+        <div class="fwcmp-hint fwcmp-overview__scope">{{ scopeText }}</div>
+        <SegmentedSwitch
+          v-if="rows.length > 0"
+          class="fwcmp-overview__view"
+          :model-value="view"
+          :options="viewOptions"
+          :label="tr('ViewSwitch')"
+          @update:model-value="setView($event)"
+        />
+      </div>
+      <div v-if="segmentWaits" class="fwcmp-hint fwcmp-overview__segment">
+        {{ tr('SegmentNotProcessed') }}
+      </div>
+
+      <ActivityIndicator :loading="loading" />
+      <Alert v-if="error" severity="danger">
+        {{ error }}
+        <button
+          type="button"
+          class="btn btn-outline fwcmp-retry"
+          @click="load"
+        >{{ tr('Retry') }}</button>
+      </Alert>
+      <Alert v-if="actionError" severity="danger">{{ actionError }}</Alert>
+      <div v-if="notice" class="fwcmp-notice" role="status">
+        {{ notice.text }}
+        <button
+          ref="undo"
+          type="button"
+          class="fwcmp-linkbutton"
+          @click="undoArchive"
+        >{{ tr('Undo') }}</button>
+      </div>
+
+      <div v-if="!loading && !error && rows.length === 0" class="fwcmp-empty">
+        <p>{{ emptyText }}</p>
+        <div v-if="!showArchived" class="fwcmp-empty__actions">
+          <button
+            type="button"
+            class="btn fwci-primary"
             @click="openBuilder('')"
           >{{ tr('OpenBuilder') }}</button>
           <button
-            v-if="!item.done && item.key === 'campaign_details' && canWrite"
+            v-if="canWrite"
             type="button"
-            class="fwcmp-linkbutton"
+            class="btn btn-outline"
             @click="openPanel(null)"
           >{{ tr('NewCampaign') }}</button>
-          </span>
-        </li>
-      </ul>
-    </section>
-
-    <ActivityIndicator :loading="loading" />
-    <Alert v-if="error" severity="danger">
-      {{ error }}
-      <button
-        type="button"
-        class="btn btn-outline fwcmp-retry"
-        @click="load"
-      >{{ tr('Retry') }}</button>
-    </Alert>
-    <Alert v-if="actionError" severity="danger">{{ actionError }}</Alert>
-    <div v-if="notice" class="fwcmp-notice" role="status">
-      {{ notice.text }}
-      <button
-        ref="undo"
-        type="button"
-        class="fwcmp-linkbutton"
-        @click="undoArchive"
-      >{{ tr('Undo') }}</button>
-    </div>
-
-    <div v-if="!loading && !error && rows.length === 0" class="fwcmp-empty">
-      <p>{{ emptyText }}</p>
-      <div v-if="!showArchived" class="fwcmp-empty__actions">
-        <button
-          type="button"
-          class="btn fwci-primary"
-          @click="openBuilder('')"
-        >{{ tr('OpenBuilder') }}</button>
-        <button
-          v-if="canWrite"
-          type="button"
-          class="btn btn-outline"
-          @click="openPanel(null)"
-        >{{ tr('NewCampaign') }}</button>
+        </div>
       </div>
-    </div>
 
-    <section
-      v-for="group in groups"
-      :key="group.phase"
-      class="fwcmp-phase"
-      :class="{ 'fwcmp-phase--reportonly': group.phase === 'report' }"
-    >
-      <h3 v-if="group.phase !== 'report'" class="fwcmp-step__title">
-        {{ tr(`Phase_${group.phase}`) }} ({{ group.rows.length }})
-      </h3>
-      <template v-else>
-        <h3 class="fwcmp-step__title">
-          <button
-            type="button"
-            class="fwcmp-disclosure"
-            :aria-expanded="reportOnlyOpen ? 'true' : 'false'"
-            aria-controls="fwcmp-reportonly-cards"
-            @click="reportOnlyToggled = !reportOnlyOpen"
-          >
-            <span
-              class="fwcmp-disclosure__mark"
-              aria-hidden="true"
-            >{{ reportOnlyOpen ? '▾' : '▸' }}</span>
-            {{ tr('OnlyCountedGroup') }} ({{ group.rows.length }})
-          </button>
-        </h3>
-        <div class="fwcmp-hint">{{ tr('OnlyCountedHelp') }}</div>
-      </template>
-      <ul
-        v-show="group.phase !== 'report' || reportOnlyOpen"
-        :id="group.phase === 'report' ? 'fwcmp-reportonly-cards' : undefined"
-        :data-phase="group.phase"
-        class="fwcmp-cards"
+      <CampaignTable
+        v-if="view === 'table' && rows.length > 0"
+        :rows="rows"
+        :currency="currency"
+        :can-write="canWrite"
+        :busy="busy"
+        :report-open="reportOnlyOpen"
+        :analyse-url="analyseUrl"
+        @new-link="openBuilder($event.campaign)"
+        @details="openPanel($event)"
+        @archive="toggleArchived($event)"
+        @toggle-report="reportOnlyToggled = !reportOnlyOpen"
+      />
+      <section
+        v-for="group in (view === 'table' ? [] : groups)"
+        :key="group.phase"
+        class="fwcmp-phase"
+        :class="{ 'fwcmp-phase--reportonly': group.phase === 'report' }"
       >
-        <li
-          v-for="row in shownRows(group)"
-          :key="row.campaign"
-          class="fwcmp-card"
-        >
-          <div class="fwcmp-card__head">
-            <h4 class="fwcmp-card__name">
-              <a :href="campaignPageUrl(row.campaign)">{{ row.name || row.campaign }}</a>
-            </h4>
-            <code v-if="row.name" class="fwcmp-card__value">{{ row.campaign }}</code>
-            <!-- a campaign of the connected workspace: open it there -->
-            <a
-              v-if="row.platform && row.platform.appUrl"
-              class="fwcmp-applink"
-              :href="row.platform.appUrl"
-              target="_blank"
-              rel="noopener noreferrer"
-              :title="tr('PlatformOpenCampaignTooltip')"
-              :aria-label="tr('PlatformOpenCampaignOf', label(row))"
-            >Feinwerk Campaigns<span class="icon-outlink" aria-hidden="true" /></a>
-            <!-- its real status in the workspace -->
-            <span
-              v-if="row.platform"
-              class="fwcmp-badge"
-              :title="tr('PlatformStatusInWorkspace')"
-            >{{ tr(statusKey(row)) }}</span>
-          </div>
-          <div class="fwcmp-card__meta">
-            {{ cardMeta(row) }}<template
-              v-if="row.activeLinks > 0"
-            >,
-              {{ linksText(row) }}
-            </template>
-          </div>
-          <dl class="fwcmp-card__numbers">
-            <div>
-              <dt>{{ tr('Visits') }}</dt>
-              <dd>{{ number(row.period.visits) }}</dd>
-            </div>
-            <div>
-              <dt>{{ tr('Conversions') }}</dt>
-              <dd>{{ number(row.period.conversions) }}</dd>
-            </div>
-            <div>
-              <dt>{{ tr('Revenue') }}</dt>
-              <dd>{{ money(row.period.revenue) }}</dd>
-            </div>
-          </dl>
-          <div v-if="row.goal" class="fwcmp-goal">
-            <div class="fwcmp-goal__label">
-              {{ goalText(row) }}
-            </div>
-            <div
-              class="fwcmp-goal__bar"
-              role="progressbar"
-              :aria-valuenow="Math.min(100, percent(row))"
-              aria-valuemin="0"
-              aria-valuemax="100"
-              :aria-label="goalText(row)"
+        <h3 v-if="group.phase !== 'report'" class="fwcmp-step__title">
+          {{ tr(`Phase_${group.phase}`) }} ({{ group.rows.length }})
+        </h3>
+        <template v-else>
+          <h3 class="fwcmp-step__title">
+            <button
+              type="button"
+              class="fwcmp-disclosure"
+              :aria-expanded="reportOnlyOpen ? 'true' : 'false'"
+              aria-controls="fwcmp-reportonly-cards"
+              @click="reportOnlyToggled = !reportOnlyOpen"
             >
               <span
-                class="fwcmp-goal__fill"
-                :style="{ width: `${Math.min(100, percent(row))}%` }"
-              />
+                class="fwcmp-disclosure__mark"
+                aria-hidden="true"
+              >{{ reportOnlyOpen ? '▾' : '▸' }}</span>
+              {{ tr('OnlyCountedGroup') }} ({{ group.rows.length }})
+            </button>
+          </h3>
+          <div class="fwcmp-hint">{{ tr('OnlyCountedHelp') }}</div>
+        </template>
+        <ul
+          v-show="group.phase !== 'report' || reportOnlyOpen"
+          :id="group.phase === 'report' ? 'fwcmp-reportonly-cards' : undefined"
+          :data-phase="group.phase"
+          class="fwcmp-cards"
+        >
+          <li
+            v-for="row in shownRows(group)"
+            :key="row.campaign"
+            class="fwcmp-card"
+          >
+            <div class="fwcmp-card__head">
+              <h4 class="fwcmp-card__name">
+                <a :href="campaignPageUrl(row.campaign)">{{ row.name || row.campaign }}</a>
+              </h4>
+              <code v-if="row.name" class="fwcmp-card__value">{{ row.campaign }}</code>
+              <!-- a campaign of the connected workspace: open it there -->
+              <a
+                v-if="row.platform && row.platform.appUrl"
+                class="fwcmp-applink"
+                :href="row.platform.appUrl"
+                target="_blank"
+                rel="noopener noreferrer"
+                :title="tr('PlatformOpenCampaignTooltip')"
+                :aria-label="tr('PlatformOpenCampaignOf', label(row))"
+              >Feinwerk Campaigns<span class="icon-outlink" aria-hidden="true" /></a>
+              <!-- its real status in the workspace -->
+              <span
+                v-if="row.platform"
+                class="fwcmp-badge"
+                :title="tr('PlatformStatusInWorkspace')"
+              >{{ tr(statusKey(row)) }}</span>
             </div>
-            <div v-if="!row.goal.complete" class="fwcmp-hint">
-              {{ tr('GoalPartial', day(row.goal.from)) }}
+            <div class="fwcmp-card__meta">
+              {{ cardMeta(row) }}<template
+                v-if="row.activeLinks > 0"
+              >,
+                {{ linksText(row) }}
+              </template>
             </div>
-          </div>
-          <div
-            v-for="w in row.warnings"
-            :key="w"
-            class="fwcmp-msg fwcmp-msg--warning"
-          >{{ tr(`Warning_${w}`) }}</div>
-          <div v-if="row.notes" class="fwcmp-card__notes" :title="row.notes">{{ row.notes }}</div>
-          <div class="fwcmp-card__actions">
-            <button
-              v-if="canWrite"
-              type="button"
-              class="fwcmp-action"
-              :aria-label="tr(row.hasDetails ? 'EditDetailsOf' : 'AddDetailsOf', label(row))"
-              @click="openPanel(row)"
-            >{{ row.hasDetails ? tr('EditDetails') : tr('AddDetails') }}</button>
-            <button
-              type="button"
-              class="fwcmp-action"
-              :aria-label="tr('NewLinkFor', label(row))"
-              @click="openBuilder(row.campaign)"
-            >{{ tr('NewLink') }}</button>
-            <a
-              class="fwcmp-action"
-              :href="analyseUrl(row)"
-              :aria-label="tr('AnalyseInMatomoOf', label(row))"
-            >{{ tr('AnalyseInMatomo') }}</a>
-            <a
-              v-if="startUrl(row)"
-              class="fwcmp-action"
-              :href="startUrl(row)"
-              target="_blank"
-              rel="noopener noreferrer"
-              :aria-label="tr('PlatformStartCampaignOf', label(row))"
-            >{{ tr('PlatformStartCampaign') }}<span class="icon-outlink" aria-hidden="true" /></a>
-            <button
-              v-if="canWrite && row.hasDetails"
-              type="button"
-              class="fwcmp-action"
-              :disabled="busy === row.campaign"
-              :aria-label="archiveLabel(row)"
-              @click="toggleArchived(row)"
-            >{{ row.phase === 'archived' ? tr('Restore') : tr('Archive') }}</button>
-          </div>
-        </li>
-      </ul>
-      <button
-        v-if="shownRows(group).length < group.rows.length
-          && (group.phase !== 'report' || reportOnlyOpen)"
-        type="button"
-        class="btn btn-outline fwcmp-phase__more"
-        :aria-label="showAllLabel(group)"
-        @click="showAll(group.phase)"
-      >{{ tr('ShowAllCount', `${group.rows.length}`) }}</button>
-    </section>
+            <dl class="fwcmp-card__numbers">
+              <div>
+                <dt>{{ tr('Visits') }}</dt>
+                <dd>{{ number(row.period.visits) }}</dd>
+              </div>
+              <div>
+                <dt>{{ tr('Conversions') }}</dt>
+                <dd>{{ number(row.period.conversions) }}</dd>
+              </div>
+              <div>
+                <dt>{{ tr('Revenue') }}</dt>
+                <dd>{{ money(row.period.revenue) }}</dd>
+              </div>
+            </dl>
+            <div v-if="row.goal" class="fwcmp-goal">
+              <div class="fwcmp-goal__label">
+                {{ goalText(row) }}
+              </div>
+              <div
+                class="fwcmp-goal__bar"
+                role="progressbar"
+                :aria-valuenow="Math.min(100, percent(row))"
+                aria-valuemin="0"
+                aria-valuemax="100"
+                :aria-label="goalText(row)"
+              >
+                <span
+                  class="fwcmp-goal__fill"
+                  :style="{ width: `${Math.min(100, percent(row))}%` }"
+                />
+              </div>
+              <div v-if="!row.goal.complete" class="fwcmp-hint">
+                {{ tr('GoalPartial', day(row.goal.from)) }}
+              </div>
+            </div>
+            <div
+              v-for="w in row.warnings"
+              :key="w"
+              class="fwcmp-msg fwcmp-msg--warning"
+            >{{ tr(`Warning_${w}`) }}</div>
+            <div v-if="row.notes" class="fwcmp-card__notes" :title="row.notes">{{ row.notes }}</div>
+            <div class="fwcmp-card__actions">
+              <button
+                v-if="canWrite"
+                type="button"
+                class="fwcmp-action"
+                :aria-label="tr(row.hasDetails ? 'EditDetailsOf' : 'AddDetailsOf', label(row))"
+                @click="openPanel(row)"
+              >{{ row.hasDetails ? tr('EditDetails') : tr('AddDetails') }}</button>
+              <button
+                type="button"
+                class="fwcmp-action"
+                :aria-label="tr('NewLinkFor', label(row))"
+                @click="openBuilder(row.campaign)"
+              >{{ tr('NewLink') }}</button>
+              <a
+                class="fwcmp-action"
+                :href="analyseUrl(row)"
+                :aria-label="tr('AnalyseInMatomoOf', label(row))"
+              >{{ tr('AnalyseInMatomo') }}</a>
+              <a
+                v-if="startUrl(row)"
+                class="fwcmp-action"
+                :href="startUrl(row)"
+                target="_blank"
+                rel="noopener noreferrer"
+                :aria-label="tr('PlatformStartCampaignOf', label(row))"
+              >{{ tr('PlatformStartCampaign') }}<span class="icon-outlink" aria-hidden="true" /></a>
+              <button
+                v-if="canWrite && row.hasDetails"
+                type="button"
+                class="fwcmp-action"
+                :disabled="busy === row.campaign"
+                :aria-label="archiveLabel(row)"
+                @click="toggleArchived(row)"
+              >{{ row.phase === 'archived' ? tr('Restore') : tr('Archive') }}</button>
+            </div>
+          </li>
+        </ul>
+        <button
+          v-if="shownRows(group).length < group.rows.length
+            && (group.phase !== 'report' || reportOnlyOpen)"
+          type="button"
+          class="btn btn-outline fwcmp-phase__more"
+          :aria-label="showAllLabel(group)"
+          @click="showAll(group.phase)"
+        >{{ tr('ShowAllCount', `${group.rows.length}`) }}</button>
+      </section>
 
-    <p class="fwcmp-overview__archived">
-      <button type="button" class="fwcmp-linkbutton" @click="toggleShowArchived">
-        {{ showArchived ? tr('ShowActiveCampaigns') : tr('ShowArchivedCampaigns') }}
-      </button>
-    </p>
+      <p class="fwcmp-overview__archived">
+        <button type="button" class="fwcmp-linkbutton" @click="toggleShowArchived">
+          {{ showArchived ? tr('ShowActiveCampaigns') : tr('ShowArchivedCampaigns') }}
+        </button>
+      </p>
 
-    <CampaignDetailsPanel
-      :open="panelOpen"
-      :id-site="idSite"
-      :row="panelRow"
-      :rows="rows"
-      :currency="currency"
-      scope-class="fwcmp-overview"
-      @update:open="panelOpen = $event"
-      @changed="load"
-    />
+      <CampaignDetailsPanel
+        :open="panelOpen"
+        :id-site="idSite"
+        :row="panelRow"
+        :rows="rows"
+        :currency="currency"
+        scope-class="fwcmp-overview"
+        @update:open="panelOpen = $event"
+        @changed="load"
+      />
 
-    <FeedbackBar
-      v-if="feedback"
-      class="fwcmp-page-feedback"
-      :id-site="idSite"
-      topic="overview"
-      :question="tr('FeedbackQuestion_overview')"
-      :feedback="feedback"
-    />
-    <PromoLine
-      :promo="promo"
-      :dismiss-label="tr('PromoDismiss')"
-    />
+      <FeedbackBar
+        v-if="feedback"
+        class="fwcmp-page-feedback"
+        :id-site="idSite"
+        topic="overview"
+        :question="tr('FeedbackQuestion_overview')"
+        :feedback="feedback"
+      />
+      <PromoLine
+        :promo="promo"
+        :dismiss-label="tr('PromoDismiss')"
+      />
+    </template>
   </div>
 </template>
 
@@ -322,14 +368,23 @@ import {
   Phase,
 } from './api';
 import CampaignDetailsPanel from './CampaignDetailsPanel.vue';
+import CampaignPage from './CampaignPage.vue';
+import CampaignTable from './CampaignTable.vue';
+import SegmentedSwitch, { SegmentedOption } from './SegmentedSwitch.vue';
 import FeedbackBar, { FeedbackSettings } from './FeedbackBar.vue';
 import PromoLine, { PromoVariables } from './PromoLine.vue';
 import plainText from './plainText';
 import { startUrl, statusKey } from './workspaceStatus';
 import scopeText from './scope';
+import {
+  CATEGORY,
+  campaignPageUrl,
+  CampaignsView,
+  chooseView,
+  currentView,
+} from './campaignPage';
 
 const PREFIX = 'FeinwerkCampaignManager_';
-const CATEGORY = 'FeinwerkCampaignManager_Campaigns';
 const PHASES: Phase[] = ['running', 'preparing', 'ended', 'archived'];
 /** cards per phase before "Show all (n)": hundreds of campaigns stay quick to read */
 const CARDS_PER_PHASE = 24;
@@ -369,6 +424,11 @@ export default defineComponent({
     currency: { type: String, default: '' },
     /** Matomo's Marketplace for super users ('' for everyone else or when it is off) */
     marketplaceUrl: { type: String, default: '' },
+    /** the campaign page's evolution graph (MarketingCampaignsReporting.getName while active) */
+    evolutionApiMethod: { type: String, default: 'Referrers.getCampaigns' },
+    /** Matomo archives a segment on request: a campaign page then links segmented reports */
+    segmentReports: { type: Boolean, default: false },
+    siteName: { type: String, default: '' },
     /** the feedback row at the end of the page (Feinwerk kit); null in Widgetize embeds */
     feedback: { type: Object as PropType<FeedbackSettings | null>, default: null },
     /** the kit's tip line after the feedback row (Promo\PromoLine); null: none */
@@ -380,6 +440,9 @@ export default defineComponent({
     FeedbackBar,
     PromoLine,
     CampaignDetailsPanel,
+    CampaignPage,
+    CampaignTable,
+    SegmentedSwitch,
   },
   data(): State {
     return {
@@ -399,9 +462,38 @@ export default defineComponent({
     };
   },
   created() {
-    this.load();
+    if (!this.campaignPage) {
+      this.load();
+    }
+  },
+  watch: {
+    campaignPage(campaign: string) {
+      if (campaign) {
+        // the list's notices and its panel belong to the list, not to the way back
+        this.notice = null;
+        this.actionError = '';
+        this.panelOpen = false;
+        return;
+      }
+      // back from a campaign's page: its details may have changed there
+      this.load();
+    },
   },
   computed: {
+    /** the campaign whose page is open ('' for the list) */
+    campaignPage(): string {
+      const value = MatomoUrl.hashParsed.value.campaignPage;
+      return typeof value === 'string' ? value : '';
+    },
+    view(): CampaignsView {
+      return currentView();
+    },
+    viewOptions(): SegmentedOption[] {
+      return [
+        { value: 'cards', label: this.tr('ViewCards') },
+        { value: 'table', label: this.tr('ViewTable') },
+      ];
+    },
     period(): string {
       return `${MatomoUrl.parsed.value.period || 'day'}`;
     },
@@ -413,6 +505,10 @@ export default defineComponent({
     },
     scopeText(): string {
       return scopeText(this.tr);
+    },
+    /** a segment is chosen that Matomo only processes in its archiving run */
+    segmentWaits(): boolean {
+      return !this.segmentReports && this.segment !== '';
     },
     /** planned campaigns by phase, then the values only Matomo counted (no details, no link) */
     groups(): { phase: Phase | 'report', rows: CampaignRow[] }[] {
@@ -634,15 +730,12 @@ export default defineComponent({
       return `?module=CoreHome&action=index&${base}#?${base}`
         + `&category=General_Visitors&subcategory=Live_VisitorLog&segment=${encodeURIComponent(segment)}`;
     },
-    /** the campaign's page under All campaigns */
+    /** the campaign's page on this page */
     campaignPageUrl(campaign: string): string {
-      return `#?${MatomoUrl.stringify({
-        ...MatomoUrl.hashParsed.value,
-        category: CATEGORY,
-        subcategory: 'FeinwerkCampaignManager_AllCampaigns',
-        campaignPage: campaign,
-        campaignTab: null,
-      })}`;
+      return campaignPageUrl(campaign);
+    },
+    setView(view: string) {
+      chooseView(view === 'table' ? 'table' : 'cards');
     },
     openBuilder(campaign: string) {
       MatomoUrl.updateHash({

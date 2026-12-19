@@ -19,12 +19,15 @@ final class LinkCheck
      * @param string[] $siteUrls the website's main and alias URLs
      * @param array<string, string[]> $knownValues field => values already in use on the website, most used first
      * @param bool $lowercase whether values are stored in lower case (the website's option)
+     * @param array<string, string[]> $inUse field => further values in use (campaign details of the website): a value
+     *                                       in use gets no hyphen hint, so a running campaign keeps its spelling
      */
     public function __construct(
         private ParameterSets $sets,
         private array $siteUrls,
         private array $knownValues,
-        private bool $lowercase
+        private bool $lowercase,
+        private array $inUse = []
     ) {
     }
 
@@ -79,6 +82,10 @@ final class LinkCheck
                 $known = NearDuplicates::find($value, $this->knownValues[$field] ?? []);
                 if ($known !== null) {
                     $warnings[] = self::message($field, 'near_duplicate', ['value' => $value, 'known' => $known]);
+                } elseif ($field !== Fields::KEYWORD && ValueNormalizer::hyphenated($value) !== $value
+                    && !$this->inUse($field, $value)) {
+                    // spaces and "+" are encoded in the link and invite other spellings; keywords keep their words
+                    $warnings = array_merge($warnings, $this->hyphenHint($field, $value));
                 }
             }
 
@@ -93,6 +100,38 @@ final class LinkCheck
 
         $url = $errors === [] ? LinkUrl::build($targetUrl, $set, $clean) : null;
         return new CheckedLink($targetUrl, $set, $clean, $url, $errors, $warnings);
+    }
+
+    /** whether a saved link or the website's campaign details already use the value (case as the option says) */
+    private function inUse(string $field, string $value): bool
+    {
+        $needle = mb_strtolower($value, 'UTF-8');
+        foreach (array_merge($this->knownValues[$field] ?? [], $this->inUse[$field] ?? []) as $used) {
+            if (mb_strtolower((string) $used, 'UTF-8') === $needle) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * The hint for a value with spaces or "+": the value with hyphens, or, where that one is (close to) a spelling in
+     * use, that spelling as a near duplicate, so one click never leads to the next warning.
+     *
+     * @return list<array{field: string, code: string, details: array}>
+     */
+    private function hyphenHint(string $field, string $value): array
+    {
+        $hyphenated = ValueNormalizer::hyphenated($value);
+        if ($hyphenated === $value || $hyphenated === '') {
+            return [];
+        }
+        // saved links first, then campaign details: a planned campaign's spelling wins over a third one
+        $known = array_values(array_unique(array_merge($this->knownValues[$field] ?? [], $this->inUse[$field] ?? [])));
+        $spelling = in_array($hyphenated, $known, true) ? $hyphenated : NearDuplicates::find($hyphenated, $known);
+        return $spelling !== null
+            ? [self::message($field, 'near_duplicate', ['value' => $value, 'known' => $spelling])]
+            : [self::message($field, 'not_clean', ['value' => $value, 'clean' => $hyphenated])];
     }
 
     private static function message(string $field, string $code, array $details = []): array

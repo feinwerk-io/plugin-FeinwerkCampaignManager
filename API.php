@@ -75,9 +75,9 @@ class API extends \Piwik\Plugin\API
      *
      * @return array{mode: string, connected: bool, state: string, reason: string, workspace: ?array{id: string,
      *               name: string}, person: ?array{name: string, role: string}, trial: ?array{endsAt: string,
-     *               daysLeft: int}, canBuy: bool, links: array{app: ?string, buy: ?string}, features: array{shortLinks:
-     *               bool, qrCodes: bool}, canConnect: bool, connectUrl: ?string, checkedAt: string, promote: bool,
-     *               moreUrl: ?string, inUse: ?array{shortLinks: int, qrCodes: int}}
+     *               daysLeft: int}, canBuy: bool, links: array{app: ?string, buy: ?string},
+     *               features: array{shortLinks: bool, qrCodes: bool}, canConnect: bool, connectUrl: ?string,
+     *               checkedAt: string, promote: bool, moreUrl: ?string, inUse: ?array{shortLinks: int, qrCodes: int}}
      *         mode: disabled ([FeinwerkCampaignManager] platform = 0), standalone (not connected) or connected;
      *         connected: platform features can be used now; state: none, trial, active, expired (trial ended
      *         unpurchased), lost (token revoked, or the person who connected lost access), blocked, unknown (no answer
@@ -295,8 +295,8 @@ class API extends \Piwik\Plugin\API
      * @param string $channel a channel key or ad network key of the convention (optional), e.g. newsletter or google;
      *                        a link with ad placeholders ({keyword} and the like) can only be a full link (shortLink=0)
      * @param string $placement placement (optional)
-     * @param bool $shortLink also make a short link (default 0)
-     * @param bool $dynamicQr also make a dynamic QR code, needs shortLink (default 0)
+     * @param int $shortLink 1 = also make a short link, 0 = not (default 0; true and false work too)
+     * @param int $dynamicQr 1 = also make a dynamic QR code, needs shortLink=1; 0 = not (default 0; true and false work too)
      * @return array{url: string, params: list<array{key: string, name: string, value: string}>, errors: array,
      *               warnings: list<string>} as the platform answers: the link, its parameters, errors per field
      */
@@ -328,8 +328,8 @@ class API extends \Piwik\Plugin\API
      * @param string $keyword see previewPlatformLink
      * @param string $channel see previewPlatformLink
      * @param string $placement see previewPlatformLink
-     * @param bool $shortLink see previewPlatformLink
-     * @param bool $dynamicQr see previewPlatformLink
+     * @param int $shortLink see previewPlatformLink (1 or 0, default 0)
+     * @param int $dynamicQr see previewPlatformLink (1 or 0, default 0)
      * @param string $note a note for the team, kept in this Matomo only (optional, at most 1000 characters)
      * @param string $startDate first day of use, YYYY-MM-DD, kept in this Matomo only (optional)
      * @param string $endDate last day of use, YYYY-MM-DD, kept in this Matomo only (optional)
@@ -431,7 +431,7 @@ class API extends \Piwik\Plugin\API
     /**
      * The workspace website of a Matomo website, or a 409 naming the workspace.
      *
-     * @return array{id: string, name: string, url: string}
+     * @return array{id: string, name: string, url: string, match: string} match: site or domain
      * @throws PlatformError
      */
     private function platformWebsite(int $idSite): array
@@ -661,8 +661,10 @@ class API extends \Piwik\Plugin\API
      *               campaignIdOnSave: bool}
      *         url: the link, null while there are errors; values: the cleaned values that would be saved; errors (block
      *         saving): required, too_long, invalid_url, unsupported_scheme, has_campaign_parameters; warnings (saving
-     *         is fine): host_not_in_site, near_duplicate, not_read, id_in_use (a typed link ID another saved link
-     *         carries; details: value, links); existingIdLink: the saved link with the same URL;
+     *         is fine): host_not_in_site, near_duplicate (details: value, known), not_clean (spaces or "+" in a
+     *         value that no saved link and no campaign with details uses, never in the keyword; values only Matomo's
+     *         reports count are not checked here; details: value, clean (the value with hyphens instead of spaces and
+     *         "+")), not_read, id_in_use (a typed link ID another saved link carries; details: value, links); existingIdLink: the saved link with the same URL;
      *         campaignIdOnSave: whether addLink will add a generated link ID
      */
     public function previewLink(
@@ -1095,10 +1097,11 @@ class API extends \Piwik\Plugin\API
      *                     2026-11-01,2026-11-30 for a range) (required); one period: a list of dates (last30, or two
      *                     dates without period=range) answers HTTP 400
      * @param string $segment a Matomo segment (optional, all visits when empty; one Matomo does not know: HTTP 400)
-     * @return array{variants: list<array{suggested: string, visits: int, maybeDistinct: bool, values: list<array{value:
-     *         string, visits: int, conversions: int, savedLinks: int, hasDetails: bool}>}>, unexplained: list<array{value: string,
-     *         visits: int, conversions: int}>, counts: array{variants: int, unexplained: int, unexplainedVisits: int,
-     *         unexplainedApart: int, unexplainedApartVisits: int, campaignVisits: int}}
+     * @return array{variants: list<array{suggested: string, visits: int, maybeDistinct: bool,
+     *         values: list<array{value: string, visits: int, conversions: int, savedLinks: int, hasDetails: bool}>}>,
+     *         unexplained: list<array{value: string, visits: int, conversions: int}>, counts: array{variants: int,
+     *         unexplained: int, unexplainedVisits: int, unexplainedApart: int, unexplainedApartVisits: int,
+     *         campaignVisits: int}}
      *         variants: groups of two or more values, most visits first; suggested: the spelling to keep (most saved
      *         links, then most visits), first in its group; savedLinks: active saved links with the value; hasDetails:
      *         the value has campaign details; two or more known campaigns (with details, or campaigns of the connected
@@ -1278,7 +1281,7 @@ class API extends \Piwik\Plugin\API
      * @param int $idSite website id the question was shown for (required; view access)
      * @param string $topic the question: overview (end of the overview), link_builder (end of the link builder),
      *                      saved_links (end of the list), data_quality (end of the data quality page) or
-     *                      campaign_pages (end of All campaigns and the campaign pages)
+     *                      campaign_pages (end of a campaign's page)
      * @param string $vote up or down
      * @return array{sent: bool} sent: whether the vote left this Matomo (false when switched off, within 10 seconds of the
      *         user's last vote on the same question, above 20 votes a minute for this Matomo, or when the store did not

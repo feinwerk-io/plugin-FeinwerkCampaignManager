@@ -394,7 +394,7 @@ class PlatformService
     public const WORKSPACE_CAMPAIGNS_TTL = 300;
 
     /**
-     * The workspace campaigns of the website this Matomo site belongs to, for the overview and All campaigns:
+     * The workspace campaigns of the website this Matomo site belongs to, for the overview (cards and table):
      * cached WORKSPACE_CAMPAIGNS_TTL seconds per website, so page views do not add platform calls;
      * [] when the site maps to no website.
      *

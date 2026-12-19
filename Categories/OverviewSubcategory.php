@@ -10,18 +10,18 @@
 namespace Piwik\Plugins\FeinwerkCampaignManager\Categories;
 
 use Piwik\Category\Subcategory;
-use Piwik\Piwik;
 
+/**
+ * Retired on purpose. A file of this name belonged to an older version (the overview's subcategory, now
+ * CampaignOverviewSubcategory). An update that copies the new files over the old ones keeps old files, and Matomo may
+ * still list this class in its component cache; this inert class replaces the old one: an id of its own that no widget
+ * uses, so Matomo shows no page for it and never registers the overview twice.
+ */
 class OverviewSubcategory extends Subcategory
 {
-    public const ID = 'FeinwerkCampaignManager_Overview';
+    public const ID = 'FeinwerkCampaignManager_RetiredOverview';
 
     protected $categoryId = CampaignsCategory::ID;
     protected $id = self::ID;
-    protected $order = 5;
-
-    public function getHelp()
-    {
-        return '<p>' . Piwik::translate('FeinwerkCampaignManager_OverviewHelp') . '</p>';
-    }
+    protected $order = 99;
 }

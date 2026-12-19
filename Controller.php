@@ -77,6 +77,7 @@ class Controller extends \Piwik\Plugin\Controller
         $email = '';
         try {
             $user = (new UsersModel())->getUser($login);
+            // @phpstan-ignore function.alreadyNarrowedType (Matomo 5 answers false for an unknown login)
             $email = is_array($user) ? (string) ($user['email'] ?? '') : '';
         } catch (\Throwable $e) {
             // no prefill then

@@ -23,7 +23,10 @@
     ><span class="icon-more-horiz" aria-hidden="true" /></button>
     <ul
       v-if="open"
+      ref="list"
       class="fwcmp-menu__list"
+      :class="{ 'fwcmp-menu__list--floating': floating }"
+      :style="floating && place ? { top: `${place.top}px`, right: `${place.right}px` } : undefined"
       role="menu"
       :aria-label="label"
       @keydown="onKey"
@@ -60,18 +63,30 @@ export interface ActionMenuItem {
   href?: string;
 }
 
+/** where a floating list sits in the window, in pixels */
+interface Place {
+  top: number;
+  right: number;
+}
+
 export default defineComponent({
   props: {
     items: { type: Array as PropType<ActionMenuItem[]>, required: true },
     /** the button's accessible name, e.g. "More actions for autumn-deals" */
     label: { type: String, required: true },
+    /**
+     * the list floats above the page, right-aligned to the button, upwards where the space below
+     * ends: for a menu inside a scrolling table, whose box would cut it; a scroll or resize closes
+     * it
+     */
+    floating: { type: Boolean, default: false },
   },
   emits: ['select'],
-  data() {
-    return { open: false };
+  data(): { open: boolean, place: Place | null } {
+    return { open: false, place: null };
   },
   beforeUnmount() {
-    document.removeEventListener('mousedown', this.outside, true);
+    this.unlisten();
   },
   methods: {
     toggle() {
@@ -84,11 +99,53 @@ export default defineComponent({
     openAt(index: number) {
       this.open = true;
       document.addEventListener('mousedown', this.outside, true);
-      this.$nextTick(() => this.focusItem(index));
+      if (this.floating) {
+        this.placeBelow();
+        window.addEventListener('scroll', this.closeQuietly, true);
+        window.addEventListener('resize', this.closeQuietly);
+      }
+      this.$nextTick(() => {
+        if (this.floating) {
+          this.placeUpwardsIfNeeded();
+        }
+        this.focusItem(index);
+      });
+    },
+    /** under the button, its right edge on the button's */
+    placeBelow() {
+      const toggle = this.$refs.toggle as HTMLElement | undefined;
+      if (!toggle) {
+        return;
+      }
+      const box = toggle.getBoundingClientRect();
+      // the width without a classic scroll bar: a fixed element's right counts from there
+      const width = document.documentElement.clientWidth;
+      this.place = { top: box.bottom + 4, right: Math.max(8, width - box.right) };
+    },
+    /** where the list would end below the window, it opens above the button */
+    placeUpwardsIfNeeded() {
+      const toggle = this.$refs.toggle as HTMLElement | undefined;
+      const list = this.$refs.list as HTMLElement | undefined;
+      if (!toggle || !list || !this.place) {
+        return;
+      }
+      const box = toggle.getBoundingClientRect();
+      const { height } = list.getBoundingClientRect();
+      if (box.bottom + 4 + height > window.innerHeight - 8) {
+        this.place = { ...this.place, top: Math.max(8, box.top - 4 - height) };
+      }
+    },
+    closeQuietly() {
+      this.close(false);
+    },
+    unlisten() {
+      document.removeEventListener('mousedown', this.outside, true);
+      window.removeEventListener('scroll', this.closeQuietly, true);
+      window.removeEventListener('resize', this.closeQuietly);
     },
     close(focusToggle: boolean) {
       this.open = false;
-      document.removeEventListener('mousedown', this.outside, true);
+      this.unlisten();
       if (focusToggle) {
         const toggle = this.$refs.toggle as HTMLElement | undefined;
         if (toggle) {
@@ -113,7 +170,8 @@ export default defineComponent({
     focusItem(index: number) {
       const all = this.itemsInDom();
       if (all.length) {
-        all[(index + all.length) % all.length].focus();
+        // a floating list would read the focus's scrolling as a scroll and close
+        all[(index + all.length) % all.length].focus({ preventScroll: this.floating });
       }
     },
     onKey(event: KeyboardEvent) {

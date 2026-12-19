@@ -693,6 +693,9 @@ export default defineComponent({
         subcategory,
         idLink: null,
         campaign: null,
+        // a campaign page left in the hash would open instead of the list
+        campaignPage: null,
+        campaignTab: null,
       };
       return `#?${MatomoUrl.stringify(hash)}`;
     },

@@ -61,7 +61,8 @@ class QualityIssues
 
     /**
      * @return array{variants: list<array>, unexplained: list<array{value: string, visits: int, conversions: int}>,
-     *               counts: array{variants: int, unexplained: int, unexplainedVisits: int, campaignVisits: int}}
+     *               counts: array{variants: int, unexplained: int, unexplainedVisits: int, unexplainedApart: int,
+     *               unexplainedApartVisits: int, campaignVisits: int}}
      */
     public function find(int $idSite, string $period, string $date, string $segment): array
     {

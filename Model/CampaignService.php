@@ -177,7 +177,7 @@ class CampaignService
     /**
      * What a new website still lacks for campaign work.
      *
-     * @return array{complete: bool, items: list<array{key: string, done: bool, count: int}>}
+     * @return array{complete: bool, items: list<array{key: string, done: bool, count: int, required: bool}>}
      */
     public function checklist(int $idSite): array
     {

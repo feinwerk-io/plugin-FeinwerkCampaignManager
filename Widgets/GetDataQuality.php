@@ -10,10 +10,12 @@
 namespace Piwik\Plugins\FeinwerkCampaignManager\Widgets;
 
 use Piwik\Common;
+use Piwik\Container\StaticContainer;
 use Piwik\Piwik;
 use Piwik\Plugins\FeinwerkCampaignManager\Categories\CampaignsCategory;
 use Piwik\Plugins\FeinwerkCampaignManager\Categories\DataQualitySubcategory;
 use Piwik\Plugins\FeinwerkCampaignManager\Feedback\FeedbackSettings;
+use Piwik\Plugins\FeinwerkCampaignManager\Model\InstanceContext;
 use Piwik\Widget\Widget;
 use Piwik\Widget\WidgetConfig;
 
@@ -43,6 +45,8 @@ class GetDataQuality extends Widget
         return $this->renderTemplate('dataQuality', [
             'idSite' => $idSite,
             'canWrite' => Piwik::isUserHasWriteAccess($idSite),
+            // a chosen segment that Matomo only processes in its archiving run gets a note
+            'segmentReports' => StaticContainer::get(InstanceContext::class)->segmentReportsOnRequest(),
             'feedback' => FeedbackSettings::forPage(),
             // the kit's tip line after the feedback row (admins and super users, never in embeds)
             'promo' => WidgetProps::promo($idSite),

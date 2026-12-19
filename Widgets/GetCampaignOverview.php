@@ -10,24 +10,27 @@
 namespace Piwik\Plugins\FeinwerkCampaignManager\Widgets;
 
 use Piwik\Common;
+use Piwik\Container\StaticContainer;
 use Piwik\Piwik;
 use Piwik\Plugins\FeinwerkCampaignManager\Categories\CampaignsCategory;
-use Piwik\Plugins\FeinwerkCampaignManager\Categories\OverviewSubcategory;
+use Piwik\Plugins\FeinwerkCampaignManager\Categories\CampaignOverviewSubcategory;
 use Piwik\Plugins\FeinwerkCampaignManager\Feedback\FeedbackSettings;
+use Piwik\Plugins\FeinwerkCampaignManager\Model\InstanceContext;
 use Piwik\Site;
 use Piwik\Widget\Widget;
 use Piwik\Widget\WidgetConfig;
 
 /**
- * Campaigns > Overview: the campaigns of the website by phase with their numbers, goals and warnings (Vue
- * CampaignOverview, API FeinwerkCampaignManager.getCampaigns).
+ * Campaigns > Overview, the one Campaigns page: the campaigns of the website as cards by phase or as one table, with
+ * their numbers, goals and warnings, and one page per campaign (Vue CampaignOverview, API
+ * FeinwerkCampaignManager.getCampaigns and getCampaignResults).
  */
 class GetCampaignOverview extends Widget
 {
     public static function configure(WidgetConfig $config)
     {
         $config->setCategoryId(CampaignsCategory::ID);
-        $config->setSubcategoryId(OverviewSubcategory::ID);
+        $config->setSubcategoryId(CampaignOverviewSubcategory::ID);
         $config->setName('FeinwerkCampaignManager_CampaignsOverview');
         $config->setOrder(1);
         $config->setIsWide();
@@ -46,6 +49,12 @@ class GetCampaignOverview extends Widget
             'canWrite' => Piwik::isUserHasWriteAccess($idSite),
             'currency' => (string) Site::getCurrencyFor($idSite),
             'marketplaceUrl' => self::marketplaceUrl(),
+            // Matomo stores site names HTML-escaped; Vue escapes again when it renders
+            'siteName' => Common::unsanitizeInputValue((string) Site::getNameFor($idSite)),
+            // the report of a campaign page's evolution graph (Marketing Campaigns Reporting replaces Matomo's own)
+            'evolutionApiMethod' => StaticContainer::get(InstanceContext::class)->evolutionApiMethod(),
+            // segmented reports (devices, pages, goals) only where Matomo archives a segment on request
+            'segmentReports' => StaticContainer::get(InstanceContext::class)->segmentReportsOnRequest(),
             'feedback' => FeedbackSettings::forPage(),
             // the kit's tip line after the feedback row (admins and super users, never in embeds)
             'promo' => WidgetProps::promo($idSite),

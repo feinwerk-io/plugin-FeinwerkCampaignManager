@@ -4,12 +4,11 @@
   @link    https://matomo.org
   @license https://www.gnu.org/licenses/gpl-3.0.html GPL v3 or later
 
-  Campaigns > All campaigns: a table of the campaigns (getCampaigns) and, with campaignPage in the
-  hash, one campaign page (getCampaignResults) with the tabs Vorbereitung, Verlauf and Auswertung
-  and a print summary for decision makers. The chart is Matomo's own row evolution graph of the
-  campaign row, so cron archiving is enough; with a segment chosen above, Matomo's Ajax adds it to
-  the graph too, which then needs that segment archived. The graph loads once per campaign page and
-  stays while the tabs change.
+  Campaigns > Overview with campaignPage in the hash: one campaign's page (getCampaignResults) with
+  the tabs Vorbereitung, Verlauf and Auswertung and a print summary for decision makers. The chart
+  is Matomo's own row evolution graph of the campaign row, so cron archiving is enough; with a
+  segment chosen above, Matomo's Ajax adds it to the graph too, which then needs that segment
+  archived. The graph loads once per campaign page and stays while the tabs change.
 -->
 <template>
   <div class="fwcmp-pages" :class="{ 'is-summary': summary }">
@@ -23,103 +22,10 @@
       >{{ tr('Retry') }}</button>
     </Alert>
 
-    <!-- the table of all campaigns -->
-    <template v-if="!campaign && rows">
-      <div class="fwcmp-hint fwcmp-pages__scope">{{ scopeText }}</div>
-      <div v-if="!rows.length" class="fwcmp-empty">{{ tr('NoCampaignsTable') }}</div>
-      <!-- planned campaigns first; values only Matomo counted folded at the end, as in the overview
-          ; sortable columns; a column every row leaves empty is not shown -->
-      <template v-for="group in tableGroups" :key="group.key">
-        <h3 v-if="group.key === 'report'" class="fwcmp-step__title fwcmp-pages__group">
-          <button
-            type="button"
-            class="fwcmp-disclosure"
-            :aria-expanded="reportOpen ? 'true' : 'false'"
-            aria-controls="fwcmp-pages-reportonly"
-            @click="reportOpen = !reportOpen"
-          >
-            <span
-              class="fwcmp-disclosure__mark"
-              aria-hidden="true"
-            >{{ reportOpen ? '▾' : '▸' }}</span>
-            {{ tr('OnlyCountedGroup') }} ({{ group.rows.length }})
-          </button>
-        </h3>
-        <div
-          v-show="group.key !== 'report' || reportOpen"
-          :id="group.key === 'report' ? 'fwcmp-pages-reportonly' : undefined"
-          class="fwcmp-tablewrap"
-        >
-          <table v-content-table class="entityTable dataTable fwcmp-table fwcmp-pages__table">
-            <thead>
-              <tr>
-                <th
-                  v-for="col in columns"
-                  :key="col.key"
-                  :class="col.num ? 'fwcmp-table__num' : ''"
-                  :aria-sort="ariaSort(col.key)"
-                >
-                  <button
-                    type="button"
-                    class="fwcmp-sort"
-                    @click="sortBy(col.key)"
-                  >{{ col.label }}<span
-                    class="fwcmp-sort__mark"
-                    aria-hidden="true"
-                  >{{ sortKey === col.key ? (sortDesc ? ' ▾' : ' ▴') : '' }}</span></button>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="row in group.rows" :key="row.campaign">
-                <td class="fwcmp-table__main" :data-label="tr('FieldCampaign')">
-                  <!-- one block, so the stacked rows at phone width keep it together -->
-                  <span class="fwcmp-table__mainvalue">
-                    <a
-                      :href="pageUrl(row.campaign)"
-                      class="fwcmp-table__campaign"
-                      :aria-label="tr('OpenCampaign', label(row))"
-                    >{{ label(row) }}</a>
-                    <code v-if="row.name" class="fwcmp-card__value">{{ row.campaign }}</code>
-                    <a
-                      v-if="row.platform && row.platform.appUrl"
-                      class="fwcmp-applink"
-                      :href="row.platform.appUrl"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      :title="tr('PlatformOpenCampaignTooltip')"
-                      :aria-label="tr('PlatformOpenCampaignOf', label(row))"
-                    >Feinwerk Campaigns<span class="icon-outlink" aria-hidden="true" /></a>
-                  </span>
-                </td>
-                <td :data-label="tr('LinkStatusHead')">{{ tr(statusKey(row)) }}</td>
-                <td v-if="show.period" :data-label="tr('CampaignPeriod')">
-                  {{ tablePeriodText(row) }}
-                </td>
-                <td class="fwcmp-table__num" :data-label="tr('Visits')">
-                  {{ number(row.period.visits) }}
-                </td>
-                <td class="fwcmp-table__num" :data-label="tr('Conversions')">
-                  {{ number(row.period.conversions) }}
-                </td>
-                <td class="fwcmp-table__num fwcmp-nowrap" :data-label="tr('Revenue')">
-                  {{ money(row.period.revenue) }}
-                </td>
-                <td v-if="show.goal" class="fwcmp-nowrap" :data-label="tr('GoalProgressHead')">
-                  {{ row.goal ? `${percent(row)} %` : '' }}
-                </td>
-                <td v-if="show.links" :data-label="tr('Links')">{{ statesText(row) }}</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </template>
-    </template>
-
     <!-- the way back when the campaign could not be loaded (loaded, the heading carries it) -->
-    <nav v-if="campaign && !results" class="fwcmp-crumbs" :aria-label="tr('AllCampaigns')">
+    <nav v-if="campaign && !results" class="fwcmp-crumbs" :aria-label="tr('Overview')">
       <!-- Matomo styles nav links for its menu: the colour is set in campaigns.less -->
-      <a :href="pageUrl('')">{{ tr('AllCampaigns') }}</a>
+      <a :href="pageUrl('')">{{ tr('Overview') }}</a>
       <span aria-hidden="true"> › </span>
       <span>{{ campaign }}</span>
     </nav>
@@ -127,7 +33,7 @@
       <!-- the heading is the breadcrumb: no second title -->
       <div class="fwcmp-campaign__head">
         <h3 class="fwcmp-campaign__name">
-          <a class="fwcmp-campaign__back" :href="pageUrl('')">{{ tr('AllCampaigns') }}</a>
+          <a class="fwcmp-campaign__back" :href="pageUrl('')">{{ tr('Overview') }}</a>
           <span class="fwcmp-campaign__sep" aria-hidden="true">›</span>
           {{ label(results.campaign) }}
         </h3>
@@ -189,6 +95,9 @@
         />
       </div>
 
+      <div v-if="segmentWaits" class="fwcmp-hint fwcmp-campaign__segment">
+        {{ tr('SegmentNotProcessed') }}
+      </div>
       <div class="fwcmp-tabs" role="tablist" :aria-label="label(results.campaign)">
         <button
           v-for="t in tabs"
@@ -389,8 +298,14 @@
                 </td>
                 <td :data-label="tr('LastVisit')">
                   <template v-if="item.lastVisitDay">{{ day(item.lastVisitDay) }}</template>
-                  <!-- an empty cell says why -->
-                  <span v-else class="fwcmp-table__note">{{ tr('NoVisitYet') }}</span>
+                  <!-- an empty cell says why: "none yet" only for a link counted on its own -->
+                  <span
+                    v-else-if="!item.results || ownNumbers(item)"
+                    class="fwcmp-table__note"
+                  >{{ tr('NoVisitYet') }}</span>
+                  <span v-else class="fwcmp-table__value">-<span
+                    class="fwcmp-table__basis"
+                  >{{ tr('LastVisitNotPerLink') }}</span></span>
                 </td>
               </tr>
             </tbody>
@@ -540,7 +455,6 @@ import {
   CampaignResults,
   CampaignRow,
   fetchCampaignResults,
-  fetchCampaigns,
   Link,
 } from './api';
 import ActionMenu, { ActionMenuItem } from './ActionMenu.vue';
@@ -549,13 +463,11 @@ import FeedbackBar, { FeedbackSettings } from './FeedbackBar.vue';
 import PromoLine, { PromoVariables } from './PromoLine.vue';
 import copyText from './clipboard';
 import plainText from './plainText';
-import scopeText from './scope';
 import shortDay from './shortDay';
 import { startUrl, statusKey } from './workspaceStatus';
+import { CATEGORY, campaignPageUrl } from './campaignPage';
 
 const PREFIX = 'FeinwerkCampaignManager_';
-const CATEGORY = 'FeinwerkCampaignManager_Campaigns';
-const SUBCATEGORY = 'FeinwerkCampaignManager_AllCampaigns';
 const TABS = ['prepare', 'progress', 'result'];
 /** the class on <html> while the summary is open: only then the print rules apply */
 const PRINT_CLASS = 'fwcmp-printing';
@@ -585,14 +497,8 @@ const ANALYSE_LINKS = [
 let loadCount = 0;
 
 interface State {
-  rows: CampaignRow[] | null;
   /** the link just copied from the campaign's links table */
   copiedLink: number;
-  /** the table's sort column ('' keeps the API's order: phase, then visits) */
-  sortKey: string;
-  sortDesc: boolean;
-  /** the folded group of values only Matomo counted */
-  reportOpen: boolean;
   results: CampaignResults | null;
   loading: boolean;
   error: string;
@@ -635,11 +541,7 @@ export default defineComponent({
   },
   data(): State {
     return {
-      rows: null,
       copiedLink: 0,
-      sortKey: '',
-      sortDesc: false,
-      reportOpen: false,
       results: null,
       loading: false,
       error: '',
@@ -657,8 +559,8 @@ export default defineComponent({
   watch: {
     campaign() {
       this.closeSummary();
-      // another campaign (or the table): the old page goes; a reload of the same one keeps it
-      // until the answer comes
+      // another campaign (or back to the list): the old page goes; a reload of the same one keeps
+      // it until the answer comes
       this.results = null;
       this.chartSeen = false;
       this.load();
@@ -675,60 +577,6 @@ export default defineComponent({
     },
   },
   computed: {
-    /** columns every row would leave empty are not shown */
-    show(): { period: boolean, goal: boolean, links: boolean } {
-      const rows = this.rows || [];
-      return {
-        period: rows.some((r) => !!(r.startDate || r.endDate)),
-        goal: rows.some((r) => !!r.goal),
-        links: rows.some((r) => r.activeLinks > 0),
-      };
-    },
-    columns(): { key: string, label: string, num: boolean }[] {
-      // key, label key, a number column, shown
-      const all: [string, string, boolean, boolean][] = [
-        ['name', 'FieldCampaign', false, true],
-        ['phase', 'LinkStatusHead', false, true],
-        ['period', 'CampaignPeriod', false, this.show.period],
-        ['visits', 'Visits', true, true],
-        ['conversions', 'Conversions', true, true],
-        ['revenue', 'Revenue', true, true],
-        ['goal', 'GoalProgressHead', false, this.show.goal],
-        ['links', 'Links', false, this.show.links],
-      ];
-      return all.filter((c) => c[3])
-        .map(([key, label, num]) => ({ key, label: this.tr(label), num }));
-    },
-    /** planned campaigns, then the folded values only Matomo counted, each sorted */
-    tableGroups(): { key: string, rows: CampaignRow[] }[] {
-      const rows = [...(this.rows || [])];
-      if (this.sortKey) {
-        const order = ['running', 'preparing', 'ended', 'archived'];
-        const value = (r: CampaignRow): string | number => {
-          switch (this.sortKey) {
-            case 'name': return this.label(r).toLowerCase();
-            case 'phase': return order.indexOf(r.phase);
-            case 'period': return r.startDate || r.endDate || '';
-            case 'visits': return r.period.visits;
-            case 'conversions': return r.period.conversions;
-            case 'revenue': return r.period.revenue;
-            case 'goal': return r.goal && r.goal.progress !== null ? r.goal.progress : -1;
-            default: return r.activeLinks;
-          }
-        };
-        rows.sort((a, b) => {
-          const va = value(a);
-          const vb = value(b);
-          const cmp = typeof va === 'number' && typeof vb === 'number'
-            ? va - vb : `${va}`.localeCompare(`${vb}`);
-          return this.sortDesc ? -cmp : cmp;
-        });
-      }
-      return [
-        { key: 'planned', rows: rows.filter((r) => r.source !== 'report') },
-        { key: 'report', rows: rows.filter((r) => r.source === 'report') },
-      ].filter((g) => g.rows.length > 0);
-    },
     /** the campaign page's further actions */
     menuItems(): ActionMenuItem[] {
       if (!this.results) {
@@ -757,6 +605,10 @@ export default defineComponent({
     tabs(): string[] {
       return TABS;
     },
+    /** a segment is chosen that Matomo only processes in its archiving run */
+    segmentWaits(): boolean {
+      return !this.segmentReports && `${MatomoUrl.parsed.value.segment || ''}` !== '';
+    },
     /** the visitor log always; segmented reports only where Matomo archives a segment on request */
     analyseLinks(): typeof ANALYSE_LINKS {
       return this.segmentReports ? ANALYSE_LINKS : ANALYSE_LINKS.slice(0, 1);
@@ -775,9 +627,6 @@ export default defineComponent({
         return 'prepare';
       }
       return phase === 'running' ? 'progress' : 'result';
-    },
-    scopeText(): string {
-      return scopeText(this.tr);
     },
     today(): string {
       return new Date().toLocaleDateString(lang());
@@ -944,21 +793,6 @@ export default defineComponent({
         }, 2000);
       }).catch(() => undefined);
     },
-    ariaSort(key: string): 'ascending' | 'descending' | undefined {
-      if (this.sortKey !== key) {
-        return undefined;
-      }
-      return this.sortDesc ? 'descending' : 'ascending';
-    },
-    /** a click on a column head: sort by it, again to turn the order; numbers start high */
-    sortBy(key: string) {
-      if (this.sortKey === key) {
-        this.sortDesc = !this.sortDesc;
-      } else {
-        this.sortKey = key;
-        this.sortDesc = ['visits', 'conversions', 'revenue', 'goal', 'links'].includes(key);
-      }
-    },
     menuSelect(key: string) {
       if (key === 'details') {
         this.panelOpen = true;
@@ -976,25 +810,15 @@ export default defineComponent({
       this.error = '';
       const url = MatomoUrl.parsed.value;
       const segment = `${url.segment || ''}`;
-      const request = this.campaign
-        ? fetchCampaignResults(this.idSite, this.campaign, segment).then((r) => {
-          if (current === loadCount) {
-            this.results = r;
-          }
-        })
-        : fetchCampaigns(
-          this.idSite,
-          `${url.period || 'day'}`,
-          `${url.date || 'today'}`,
-          segment,
-          'active',
-        ).then((rows) => {
-          if (current === loadCount) {
-            this.rows = rows;
-            // only values Matomo counted: their group is open
-            this.reportOpen = !this.rows.some((r) => r.source !== 'report');
-          }
-        });
+      if (!this.campaign) {
+        this.loading = false;
+        return;
+      }
+      const request = fetchCampaignResults(this.idSite, this.campaign, segment).then((r) => {
+        if (current === loadCount) {
+          this.results = r;
+        }
+      });
       request.catch((e: Error) => {
         if (current === loadCount) {
           this.error = e && e.message ? plainText(e.message) : this.tr('LoadFailed');
@@ -1033,10 +857,6 @@ export default defineComponent({
     day(iso: string): string {
       return shortDay(iso);
     },
-    /** in the table, no dates leave the cell empty (the phrase would repeat on most rows) */
-    tablePeriodText(row: CampaignRow): string {
-      return row.startDate || row.endDate ? this.periodText(row) : '';
-    },
     periodText(row: CampaignRow): string {
       if (row.startDate && row.endDate) {
         return this.tr('FromTo', this.day(row.startDate), this.day(row.endDate));
@@ -1060,20 +880,6 @@ export default defineComponent({
       }
       const target = metric === 'revenue' ? this.money(goal.target) : this.number(goal.target);
       return this.tr('OfGoal', target);
-    },
-    statesText(row: CampaignRow): string {
-      const states = row.linkStates || { draft: 0, live: 0, ended: 0 };
-      const parts: string[] = [];
-      const names = [['live', 'Live'], ['draft', 'Draft'], ['ended', 'Ended']] as const;
-      names.forEach(([key, name]) => {
-        const n = states[key];
-        if (n > 0) {
-          parts.push(n === 1
-            ? this.tr(`LinkState${name}One`)
-            : this.tr(`LinkState${name}Many`, `${n}`));
-        }
-      });
-      return parts.join(', ');
     },
     channel(link: Link): string {
       return [link.values.source, link.values.medium].filter((v) => v !== '').join(' / ')
@@ -1102,14 +908,12 @@ export default defineComponent({
         { key: 'links', done: r.links.length > 0 },
       ];
     },
+    /** the link is counted by a link ID of its own that no other saved link carries */
+    ownNumbers(item: CampaignResults['links'][number]): boolean {
+      return !!item.results && item.results.basis === 'link_id' && item.results.sharedWith <= 1;
+    },
     pageUrl(campaign: string): string {
-      return `#?${MatomoUrl.stringify({
-        ...MatomoUrl.hashParsed.value,
-        category: CATEGORY,
-        subcategory: SUBCATEGORY,
-        campaignPage: campaign || null,
-        campaignTab: null,
-      })}`;
+      return campaignPageUrl(campaign);
     },
     selectTab(t: string) {
       MatomoUrl.updateHash({ ...MatomoUrl.hashParsed.value, campaignTab: t });

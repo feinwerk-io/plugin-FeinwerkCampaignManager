@@ -10,6 +10,7 @@
 namespace Piwik\Plugins\FeinwerkCampaignManager\Model;
 
 use Piwik\Db;
+use Piwik\Plugins\FeinwerkCampaignManager\Dao\CampaignDao;
 use Piwik\Plugins\FeinwerkCampaignManager\Dao\LinkDao;
 use Piwik\Plugins\FeinwerkCampaignManager\Http\InvalidInputException;
 use Piwik\Plugins\FeinwerkCampaignManager\Http\NotFoundException;
@@ -35,7 +36,8 @@ class LinkService
         private InstanceContext $context,
         private Messages $messages,
         private LinkLiveDetector $detector,
-        private Today $today
+        private Today $today,
+        private CampaignDao $campaigns
     ) {
     }
 
@@ -54,7 +56,9 @@ class LinkService
             $this->context->parameterSets(),
             $this->context->siteUrls($idSite),
             $known,
-            $this->context->lowercaseValues($idSite)
+            $this->context->lowercaseValues($idSite),
+            // campaigns with details keep their spelling: no hyphen hint for them
+            [Fields::CAMPAIGN => $this->campaigns->values($idSite)]
         );
         try {
             $checked = $check->check($targetUrl, $setKey, $values);
@@ -142,7 +146,7 @@ class LinkService
             'live_reason' => LinkStatus::REASON_PLATFORM,
         ] + $platform;
         foreach (LinkDao::VALUE_COLUMNS as $field => $column) {
-            $row[$column] = mb_substr($values[$field] ?? '', 0, 255, 'UTF-8');
+            $row[$column] = mb_substr($values[$field], 0, 255, 'UTF-8');
         }
         try {
             $idLink = $this->dao->insert($row);

@@ -14,7 +14,10 @@ namespace Piwik\Plugins\FeinwerkCampaignManager\Link;
  *
  * Errors and warnings are lists of ['field' => targetUrl|<field key>, 'code' => <stable code>, 'details' => array].
  * Error codes: required, too_long, invalid_url, unsupported_scheme, has_campaign_parameters (details names).
- * Warning codes: host_not_in_site (details host), near_duplicate (details value, known), not_read (details name,
+ * Warning codes: host_not_in_site (details host), near_duplicate (details value, known), not_clean (details value,
+ * clean: the value with hyphens instead of spaces and "+"; only for a value that no saved link and no campaign with
+ * details uses, never for the keyword or the link ID; values only Matomo's reports count are not checked here),
+ * not_read (details name,
  * needs: the plugin Matomo needs to store the value, or null), id_in_use (details value, links: other active saved links
  * with this link ID, so their visits cannot be told apart).
  */

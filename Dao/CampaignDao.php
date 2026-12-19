@@ -65,6 +65,13 @@ class CampaignDao
         return $row ?: null;
     }
 
+    /** @return list<string> the campaign values with details on the website, archived ones too */
+    public function values(int $idSite): array
+    {
+        $rows = Db::fetchAll('SELECT campaign FROM ' . self::tableName() . ' WHERE idsite = ?', [$idSite]);
+        return array_map('strval', array_column($rows, 'campaign'));
+    }
+
     /** @return list<array> every campaign of the website, archived ones too */
     public function all(int $idSite): array
     {

@@ -26,6 +26,19 @@ final class ValueNormalizer
     }
 
     /**
+     * The value with hyphens instead of spaces and "+" (Matomo reads "+" in a link as a space): each run becomes one
+     * hyphen, and hyphens at both ends go. A value without spaces or "+" comes back unchanged.
+     */
+    public static function hyphenated(string $value): string
+    {
+        if (!preg_match('/[\s\p{Z}+]/u', $value)) {
+            return $value;
+        }
+        $value = (string) preg_replace('/[\s\p{Z}+]+/u', '-', $value);
+        return trim((string) preg_replace('/-{2,}/', '-', $value), '-');
+    }
+
+    /**
      * The key two spellings share when they differ only in case or separators (spaces, hyphens, underscores, dots).
      */
     public static function fold(string $value): string

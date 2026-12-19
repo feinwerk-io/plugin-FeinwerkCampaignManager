@@ -10,7 +10,7 @@ Feinwerk Campaign Manager builds every link in Matomo itself and checks it while
 
 - **All campaigns at a glance:** the overview groups them by phase (running, in preparation, ended) with visits,
   conversions and revenue for the period you pick, progress towards a goal, and a warning when a campaign brings no
-  visit after its start.
+  visit after its start; one switch shows the same campaigns as a sortable table.
 - **Campaign details:** give a campaign a display name, a period, a goal (visits, conversions or revenue, also of one
   Matomo goal) and notes for your team.
 - **A link step by step:** where the link leads, where you share it (newsletter, social media, search ads, print and
@@ -72,12 +72,19 @@ by hand, copy the folder to `plugins/FeinwerkCampaignManager` and activate it un
 ./console plugin:activate FeinwerkCampaignManager
 ```
 
+To update by hand, replace the whole folder instead of copying the new files over the old ones: files a new version
+no longer has must go.
+
 ## Usage
 
 ### Campaigns › Overview
 
-Every campaign of the website by phase: running, in preparation and ended. A campaign appears when it has details, a
-saved link, or visits in the selected period. Campaign values Matomo counted without details or saved link (the 20
+Every campaign of the website by phase: running, in preparation and ended, as cards or, with the switch
+**Cards / Table**, as one table you can sort by any column (status, period, visits, conversions, revenue, goal, saved
+links per status), with the cards' warnings and, per row, New link and a menu with details, Analyse in Matomo and
+Archive or Restore. The page keeps your choice in this browser. A
+campaign appears when it has details, a saved link, or visits in the selected period. With a segment that Matomo
+processes only in its archiving run, the page says that its numbers can show 0 until then. Campaign values Matomo counted without details or saved link (the 20
 with the most visits) come last in their own group **Only counted in Matomo**, closed while planned campaigns exist. Each card shows visits, conversions and revenue for the period and segment selected at the top,
 the period of the campaign, its saved links and, with a goal, the progress since the start (the overview looks back 92
 days at most). A running campaign without a visit two days after its start gets a warning.
@@ -92,11 +99,10 @@ The phase: a start date in the future means in preparation, an end date in the p
 running. Without a start date a campaign runs when it had visits in the last 30 days, and is in preparation when it
 has saved links but no visits yet.
 
-### Campaigns › All campaigns
+### A campaign's page
 
-A table of the website's campaigns for the period selected at the top: status, period, visits, conversions, goal and
-the saved links per status. Each campaign opens its own page, over its own days (from its start, or its first visit,
-to its end or today, at most 92 days), whatever period is selected:
+A click on a campaign's name, in the cards or in the table, opens its own page, over its own days (from its start, or
+its first visit, to its end or today, at most 92 days), whatever period is selected; **Overview** leads back:
 
 - **Preparation:** key data (period, campaign value, goal, notes), a start checklist and the campaign's saved links
   with their status.
@@ -164,8 +170,8 @@ works with the workspace in its usual steps: in step 3 you search the campaigns 
 there, in step 4 you choose the link type (link only, short link, short link and QR code), and **Create in Feinwerk
 Campaigns** under **Your link** makes the link in the workspace with its naming convention, live at once and also kept
 in the list of saved links here, with its short link and the QR code as SVG, PNG, PDF or EPS. Where the workspace does
-not have this website, the builder works as without a connection. The overview and *All campaigns*
-also show the workspace campaigns of the website, and **New campaign** creates the campaign in the workspace too (goal
+not have this website, the builder works as without a connection. The overview
+also shows the workspace campaigns of the website, and **New campaign** creates the campaign in the workspace too (goal
 and note stay in Matomo). The admin page lists which Matomo website belongs to which workspace website. Each page
 shows **Open in Feinwerk Campaigns**. **Disconnect** on the same admin page ends the connection; saved links and campaign details stay.
 Without a connection the plugin works as described above and contacts nobody. To hide everything about the connection:

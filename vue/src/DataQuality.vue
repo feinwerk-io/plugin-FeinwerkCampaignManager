@@ -10,6 +10,7 @@
 <template>
   <div class="fwcmp-quality">
     <div class="fwcmp-hint fwcmp-quality__scope">{{ scopeText }}</div>
+    <div v-if="segmentWaits" class="fwcmp-hint">{{ tr('SegmentNotProcessed') }}</div>
     <ActivityIndicator :loading="loading" />
     <Alert v-if="error" severity="danger">
       {{ error }}
@@ -39,98 +40,107 @@
         </div>
       </dl>
 
-      <section class="fwcmp-phase" :aria-label="tr('VariantsTitle')">
-        <h3 class="fwcmp-step__title">
-          {{ tr('VariantsTitle') }} ({{ issues.counts.variants }})
-        </h3>
-        <div class="fwcmp-hint fwcmp-quality__intro">{{ tr('VariantsIntro') }}</div>
-        <!-- at the moment of need, once and dismissible: promotion, so admins only -->
-        <div
-          v-if="issues.variants.length && promoteUrl && !hintHidden"
-          class="fwcmp-notice fwcmp-quality__hint"
-        >
-          {{ tr('HintQualityConvention') }}
-          <a :href="promoteUrl">{{ tr('BenefitsOpen') }}</a>
-          <button
-            type="button"
-            class="fwcmp-linkbutton"
-            @click="hideHint"
-          >{{ tr('HintDismiss') }}</button>
+      <!-- nothing counted and nothing found: one neutral line instead of two that praise uncounted
+        data; with a segment still to be processed its note above says it all -->
+      <template v-if="nothingCounted">
+        <div v-if="!segmentWaits" class="fwcmp-quality__none">
+          {{ tr('QualityNothingCounted') }}
         </div>
-        <div v-if="!issues.variants.length" class="fwcmp-quality__none">
-          {{ tr('VariantsNone') }}
-        </div>
-        <ul v-else class="fwcmp-cards">
-          <li v-for="group in issues.variants" :key="group.suggested" class="fwcmp-card">
-            <ul class="fwcmp-variants">
-              <li
-                v-for="v in group.values"
-                :key="v.value"
-                :class="{ 'is-suggested': v.value === group.suggested }"
-              >
-                <code class="fwcmp-variants__value">{{ v.value }}</code>
-                <span
-                  v-if="v.value === group.suggested && !group.maybeDistinct"
-                  class="fwcmp-badge fwcmp-badge--live"
-                >{{ tr('Recommended') }}</span>
-                <span class="fwcmp-variants__numbers">
-                  {{ countText(v.visits, 'OneVisit', 'VisitsCount') }}<template
-                    v-if="v.savedLinks > 0"
-                  >, <a :href="listUrl(v.value)">{{ linksText(v.savedLinks) }}</a></template>
-                </span>
-              </li>
-            </ul>
-            <!-- why this spelling -->
-            <div class="fwcmp-hint fwcmp-variants__why">{{ whyRecommended(group) }}</div>
-            <div class="fwcmp-card__actions">
-              <button
-                type="button"
-                class="fwcmp-action"
-                :aria-label="tr('NewLinkFor', group.suggested)"
-                @click="openBuilder(group.suggested)"
-              >{{ tr('NewLink') }}</button>
-            </div>
-          </li>
-        </ul>
-      </section>
+      </template>
+      <template v-else>
+        <section class="fwcmp-phase" :aria-label="tr('VariantsTitle')">
+          <h3 class="fwcmp-step__title">
+            {{ tr('VariantsTitle') }} ({{ issues.counts.variants }})
+          </h3>
+          <div class="fwcmp-hint fwcmp-quality__intro">{{ tr('VariantsIntro') }}</div>
+          <!-- at the moment of need, once and dismissible: promotion, so admins only -->
+          <div
+            v-if="issues.variants.length && promoteUrl && !hintHidden"
+            class="fwcmp-notice fwcmp-quality__hint"
+          >
+            {{ tr('HintQualityConvention') }}
+            <a :href="promoteUrl">{{ tr('BenefitsOpen') }}</a>
+            <button
+              type="button"
+              class="fwcmp-linkbutton"
+              @click="hideHint"
+            >{{ tr('HintDismiss') }}</button>
+          </div>
+          <div v-if="!issues.variants.length" class="fwcmp-quality__none">
+            {{ tr('VariantsNone') }}
+          </div>
+          <ul v-else class="fwcmp-cards">
+            <li v-for="group in issues.variants" :key="group.suggested" class="fwcmp-card">
+              <ul class="fwcmp-variants">
+                <li
+                  v-for="v in group.values"
+                  :key="v.value"
+                  :class="{ 'is-suggested': v.value === group.suggested }"
+                >
+                  <code class="fwcmp-variants__value">{{ v.value }}</code>
+                  <span
+                    v-if="v.value === group.suggested && !group.maybeDistinct"
+                    class="fwcmp-badge fwcmp-badge--live"
+                  >{{ tr('Recommended') }}</span>
+                  <span class="fwcmp-variants__numbers">
+                    {{ countText(v.visits, 'OneVisit', 'VisitsCount') }}<template
+                      v-if="v.savedLinks > 0"
+                    >, <a :href="listUrl(v.value)">{{ linksText(v.savedLinks) }}</a></template>
+                  </span>
+                </li>
+              </ul>
+              <!-- why this spelling -->
+              <div class="fwcmp-hint fwcmp-variants__why">{{ whyRecommended(group) }}</div>
+              <div class="fwcmp-card__actions">
+                <button
+                  type="button"
+                  class="fwcmp-action"
+                  :aria-label="tr('NewLinkFor', group.suggested)"
+                  @click="openBuilder(group.suggested)"
+                >{{ tr('NewLink') }}</button>
+              </div>
+            </li>
+          </ul>
+        </section>
 
-      <section class="fwcmp-phase" :aria-label="tr('UnexplainedTitle')">
-        <h3 class="fwcmp-step__title">
-          {{ tr('UnexplainedTitle') }} ({{ issues.counts.unexplainedApart }})
-        </h3>
-        <div class="fwcmp-hint fwcmp-quality__intro">{{ tr('UnexplainedIntro') }}</div>
-        <div v-if="!unexplainedRows.length" class="fwcmp-quality__none">
-          {{ tr('UnexplainedNone') }}
-        </div>
-        <!-- values of a variant group stand in their group above, not again here -->
-        <ul v-else class="fwcmp-cards">
-          <li v-for="row in unexplainedRows" :key="row.value" class="fwcmp-card">
-            <div class="fwcmp-card__head">
-              <code class="fwcmp-variants__value">{{ row.value }}</code>
-            </div>
-            <div class="fwcmp-card__meta">
-              {{ countText(row.visits, 'OneVisit', 'VisitsCount') }},
-              {{ countText(row.conversions, 'OneConversion', 'ConversionsCount') }}
-            </div>
-            <div class="fwcmp-card__actions">
-              <button
-                type="button"
-                class="fwcmp-action"
-                :aria-label="tr('NewLinkFor', row.value)"
-                @click="openBuilder(row.value)"
-              >{{ tr('NewLink') }}</button>
-              <a
-                class="fwcmp-action"
-                :href="analyseUrl(row.value)"
-                :aria-label="tr('AnalyseInMatomoOf', row.value)"
-              >{{ tr('AnalyseInMatomo') }}</a>
-            </div>
-          </li>
-        </ul>
-        <div v-if="hiddenUnexplained > 0" class="fwcmp-hint">
-          {{ tr('UnexplainedMore', `${hiddenUnexplained}`, number(hiddenVisits)) }}
-        </div>
-      </section>
+        <section class="fwcmp-phase" :aria-label="tr('UnexplainedTitle')">
+          <h3 class="fwcmp-step__title">
+            {{ tr('UnexplainedTitle') }} ({{ issues.counts.unexplainedApart }})
+          </h3>
+          <div class="fwcmp-hint fwcmp-quality__intro">{{ tr('UnexplainedIntro') }}</div>
+          <div v-if="!unexplainedRows.length" class="fwcmp-quality__none">
+            {{ tr('UnexplainedNone') }}
+          </div>
+          <!-- values of a variant group stand in their group above, not again here -->
+          <ul v-else class="fwcmp-cards">
+            <li v-for="row in unexplainedRows" :key="row.value" class="fwcmp-card">
+              <div class="fwcmp-card__head">
+                <code class="fwcmp-variants__value">{{ row.value }}</code>
+              </div>
+              <div class="fwcmp-card__meta">
+                {{ countText(row.visits, 'OneVisit', 'VisitsCount') }},
+                {{ countText(row.conversions, 'OneConversion', 'ConversionsCount') }}
+              </div>
+              <div class="fwcmp-card__actions">
+                <button
+                  type="button"
+                  class="fwcmp-action"
+                  :aria-label="tr('NewLinkFor', row.value)"
+                  @click="openBuilder(row.value)"
+                >{{ tr('NewLink') }}</button>
+                <a
+                  class="fwcmp-action"
+                  :href="analyseUrl(row.value)"
+                  :aria-label="tr('AnalyseInMatomoOf', row.value)"
+                >{{ tr('AnalyseInMatomo') }}</a>
+              </div>
+            </li>
+          </ul>
+          <div v-if="hiddenUnexplained > 0" class="fwcmp-hint">
+            {{ tr('UnexplainedMore', `${hiddenUnexplained}`, number(hiddenVisits)) }}
+          </div>
+        </section>
+      </template>
     </template>
 
     <FeedbackBar
@@ -193,6 +203,8 @@ export default defineComponent({
   props: {
     idSite: { type: Number, required: true },
     canWrite: { type: Boolean, default: false },
+    /** Matomo archives a segment on request; otherwise a chosen segment waits for its run */
+    segmentReports: { type: Boolean, default: false },
     /** the feedback row at the end of the page (Feinwerk kit); null in Widgetize embeds */
     feedback: { type: Object as PropType<FeedbackSettings | null>, default: null },
     /** the kit's tip line after the feedback row (Promo\PromoLine); null: none */
@@ -233,6 +245,15 @@ export default defineComponent({
     },
     scopeText(): string {
       return scopeText(this.tr);
+    },
+    /** no campaign visit in the period and no finding (saved links form variants without visits) */
+    nothingCounted(): boolean {
+      return !!this.issues && this.issues.counts.campaignVisits === 0
+        && this.issues.variants.length === 0 && this.unexplainedRows.length === 0;
+    },
+    /** a segment is chosen that Matomo only processes in its archiving run */
+    segmentWaits(): boolean {
+      return !this.segmentReports && this.segment !== '';
     },
     /** share of the period's campaign visits whose value has a saved link or campaign details */
     explainedPercent(): string {

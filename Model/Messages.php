@@ -58,6 +58,8 @@ class Messages
                 return Piwik::translate('FeinwerkCampaignManager_WarningHostNotInSite', [$d['host'] ?? '']);
             case 'near_duplicate':
                 return Piwik::translate('FeinwerkCampaignManager_WarningNearDuplicate', [$d['value'] ?? '', $d['known'] ?? '']);
+            case 'not_clean':
+                return Piwik::translate('FeinwerkCampaignManager_WarningNotClean', [$d['clean'] ?? '']);
             case 'id_in_use':
                 return Piwik::translate('FeinwerkCampaignManager_WarningIdInUse', [$d['value'] ?? '', (string) ($d['links'] ?? 1)]);
             case 'not_read':

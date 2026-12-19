@@ -8,7 +8,7 @@ Matomo counts campaigns once visits with campaign parameters arrive. Campaign Ma
 
 __Where do I find it?__
 
-Under Campaigns › Overview for every website you can view. The same menu has All campaigns, the Link builder, Saved links and Data quality.
+Under Campaigns › Overview for every website you can view, as cards or as a table. The same menu has the Link builder, Saved links and Data quality.
 
 __Where do the numbers come from?__
 

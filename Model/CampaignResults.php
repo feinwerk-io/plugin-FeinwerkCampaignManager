@@ -66,6 +66,9 @@ class CampaignResults
         $series = [];
         $from = $to;
         $complete = true;
+        $daily = [];
+        $plain = [];
+        $readFrom = null;
         if ($start !== null && $start > $today) {
             // not started yet: nothing to count
             $from = $start;
@@ -97,7 +100,7 @@ class CampaignResults
 
         // the period numbers of the row are the series' (not started: none yet)
         $numbers = ['visits' => 0, 'conversions' => 0, 'revenue' => 0.0, 'goals' => []];
-        foreach ($daily ?? [] as $day => $byKey) {
+        foreach ($daily as $day => $byKey) {
             $n = $byKey[$reported] ?? null;
             if ($n === null || (string) $day < $from) {
                 continue;
@@ -113,7 +116,7 @@ class CampaignResults
         }
         $notStarted = $start !== null && $start > $today;
         $goalDetails = $this->campaigns->detailsFor($idSite, $key);
-        if (!$notStarted && $goalDetails !== null && isset($readFrom)) {
+        if (!$notStarted && $goalDetails !== null && $readFrom !== null) {
             $goalDetails['startDate'] = $row['startDate'];
             $goalDetails['endDate'] = $row['endDate'];
             $row['goal'] = Overview::goal($goalDetails, $plain, $reported, $readFrom, $today);

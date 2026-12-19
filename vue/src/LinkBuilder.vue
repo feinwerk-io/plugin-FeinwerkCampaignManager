@@ -294,7 +294,7 @@
                 v-if="m.known"
                 type="button"
                 class="fwcmp-msg__fix"
-                @click="form[field] = m.known"
+                @click="useFix(field, m.known)"
               >{{ tr('UseValue', m.known) }}</button></li>
               <li v-if="notInList(field)" class="fwcmp-msg fwcmp-msg--warning">
                 {{ tr('PlatformLinkNotInList', label(field), form[field].trim()) }}
@@ -367,7 +367,7 @@
             v-if="m.known"
             type="button"
             class="fwcmp-msg__fix"
-            @click="form.campaign = m.known"
+            @click="useFix('campaign', m.known)"
           >{{ tr('UseValue', m.known) }}</button></li>
         </ul>
       </section>
@@ -472,7 +472,12 @@
                 v-for="m in messagesFor(field)"
                 :key="m.code"
                 :class="`fwcmp-msg fwcmp-msg--${m.kind}`"
-              >{{ m.message }}</li>
+              >{{ m.message }}<button
+                v-if="m.known"
+                type="button"
+                class="fwcmp-msg__fix"
+                @click="useFix(field, m.known)"
+              >{{ tr('UseValue', m.known) }}</button></li>
             </ul>
           </div>
           <!-- connected, the workspace's convention names the parameters -->
@@ -1372,16 +1377,56 @@ export default defineComponent({
         }
       });
       this.result.warnings.forEach((m) => {
-        if (m.field === field && !this.isMcrNotice(m)) {
+        // no hyphen hint where the workspace's naming convention decides the spelling, nor for a
+        // campaign value Matomo already counts: changing it would split a running campaign
+        const keepSpelling = m.code === 'not_clean'
+          && (this.fromWorkspace || this.countedCampaign(m.field, `${m.details.value || ''}`));
+        if (m.field === field && !this.isMcrNotice(m) && !keepSpelling) {
+          // the value the fix button sets: a known spelling, a counted spelling of the same
+          // campaign, or the value with hyphens
+          const counted = m.code === 'not_clean' && m.field === 'campaign'
+            ? this.countedSpelling(`${m.details.value || ''}`) : '';
+          const fix = [m.details.known, counted || undefined, m.details.clean]
+            .find((v) => typeof v === 'string');
           out.push({
             code: m.code,
             kind: 'warning',
-            message: m.message,
-            known: typeof m.details.known === 'string' ? m.details.known : '',
+            // the hyphen hint names only the reason: its button carries the value
+            message: m.code === 'not_clean' ? this.tr('HintNotClean') : m.message,
+            known: typeof fix === 'string' ? fix : '',
           });
         }
       });
       return out;
+    },
+    /** a fix button: takes its value, and the focus goes back to the field (the button goes) */
+    useFix(field: FieldKey, value: string) {
+      this.form[field] = value;
+      this.$nextTick(() => {
+        const input = document.getElementById(`fwcmp-${field}`);
+        if (input) {
+          input.focus();
+        }
+      });
+    },
+    /** a campaign value Matomo counted lately, or the one a campaign of the overview handed over */
+    countedCampaign(field: string, value: string): boolean {
+      if (field !== 'campaign' || value === '') {
+        return false;
+      }
+      const typed = value.toLowerCase();
+      const handedOver = `${MatomoUrl.hashParsed.value.campaign || ''}`.trim().toLowerCase();
+      return typed === handedOver || this.counted.some((v) => v.toLowerCase() === typed);
+    },
+    /**
+     * a campaign value Matomo counted lately that differs from the typed one only in case and
+     * separators: its spelling is the one to keep ('' when there is none)
+     */
+    countedSpelling(value: string): string {
+      const fold = (v: string) => v.toLowerCase().replace(/[\s\-_.+]+/gu, '');
+      const typed = fold(value);
+      const found = typed === '' ? undefined : this.counted.find((v) => fold(v) === typed);
+      return found || '';
     },
     schedulePreview() {
       if (this.timer) {
