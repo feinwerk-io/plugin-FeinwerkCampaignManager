@@ -22,6 +22,10 @@
         @update:model-value="store.setLinkType($event)"
       />
     </div>
+    <div
+      v-if="forPrint && store.linkType !== 'qr' && store.usableTypes.includes('qr')"
+      class="fwcmp-hint"
+    >{{ tr('PlatformPrintBenefit') }}</div>
     <!-- links with ad placeholders: short link and QR code wait for another tile -->
     <div v-if="store.placeholderOnly" class="fwcmp-hint" role="status">
       {{ tr('PlatformLinkPlaceholderOnly') }}
@@ -55,7 +59,8 @@
     class="fwcmp-hint fwcmp-platformlink__off fwcmp-platformlink__failed"
     role="status"
   >
-    {{ store.error }} {{ tr('PlatformLinkMeanwhile') }}
+    {{ store.error }}
+    {{ store.reason === 'trial_ended' ? '' : tr('PlatformLinkMeanwhile') }}
     <button
       v-if="store.passing"
       type="button"
@@ -79,6 +84,8 @@ export default defineComponent({
     store: { type: Object as PropType<PlatformLink>, required: true },
     /** the workspace in the app (status links.app): a website gets its address there */
     appUrl: { type: String, default: '' },
+    /** the chosen channel is one people print links for */
+    forPrint: { type: Boolean, default: false },
     /** the builder's campaign field: it takes the focus of a Retry that goes */
     inputId: { type: String, required: true },
   },

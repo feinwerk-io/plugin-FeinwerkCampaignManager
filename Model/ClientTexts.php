@@ -12,7 +12,7 @@ namespace Piwik\Plugins\FeinwerkCampaignManager\Model;
 /**
  * The texts the plugin's Vue parts translate in the browser. Matomo writes every client text into the HTML of each page
  * it renders, so the texts only the server uses (API errors, the link check's messages, server-rendered pages, menu
- * and settings labels, the tip line's sentences) stay out. A new key goes to the browser unless it matches SERVER_ONLY;
+ * and settings labels, the tips' own sentences) stay out. A new key goes to the browser unless it matches SERVER_ONLY;
  * a test checks that the Vue code uses none of these. Pure: no Matomo classes.
  */
 final class ClientTexts
@@ -28,8 +28,9 @@ final class ClientTexts
         '/^ConnectorInstaller/',
         '/^Setting[A-Z]/',
         '/^Promo(?!Dismiss$)/',
-        '/^Premium/',
-        '/^(PluginName|SavedLinks|DataQuality|UrlBuilderNote)$/',
+        '/^Premium(?!Trial)/',
+        '/^WidgetRunning/',
+        '/^(PluginName|SavedLinks|UrlBuilderNote)$/',
         '/^(Overview|LinkBuilder|Links|DataQuality)Help$/',
         '/^Platform(Menu|Disabled|WorkspaceEnded|Connected|Denied|StartAgain|ConnectFailed|BadMatomoUrl|Redirecting|Continue|NotConnectedApi|NoWebsite|RateLimited|NoQr)$/',
     ];

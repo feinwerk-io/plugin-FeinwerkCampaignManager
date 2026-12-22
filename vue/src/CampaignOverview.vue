@@ -24,6 +24,7 @@
       :site-name="siteName"
       :feedback="feedback"
       :promo="promo"
+      :ad-promo="adPromo"
     />
     <template v-else>
       <div v-if="rows.length > 0 || showArchived" class="fwcmp-overview__bar">
@@ -112,6 +113,12 @@
       </div>
       <div v-if="segmentWaits" class="fwcmp-hint fwcmp-overview__segment">
         {{ tr('SegmentNotProcessed') }}
+      </div>
+      <!-- campaigns split over several spellings: their rows below show only a part each -->
+      <div v-if="spellingsOpen > 0" class="fwcmp-hint fwcmp-overview__spellings">
+        {{ spellingsOpen === 1
+          ? tr('SpellingsOpenOne') : tr('SpellingsOpenMany', number(spellingsOpen)) }}
+        <a :href="qualityUrl()">{{ tr('SpellingsOpenLink') }}</a>
       </div>
 
       <ActivityIndicator :loading="loading" />
@@ -223,6 +230,9 @@
                 class="fwcmp-badge"
                 :title="tr('PlatformStatusInWorkspace')"
               >{{ tr(statusKey(row)) }}</span>
+            </div>
+            <div v-if="row.spellings.length" class="fwcmp-card__meta fwcmp-spellings">
+              {{ countsAlso(row.spellings, tr) }}
             </div>
             <div class="fwcmp-card__meta">
               {{ cardMeta(row) }}<template
@@ -370,6 +380,7 @@ import {
   ChecklistItem,
   fetchCampaigns,
   fetchChecklist,
+  fetchQualityIssues,
   Phase,
 } from './api';
 import CampaignDetailsPanel from './CampaignDetailsPanel.vue';
@@ -382,6 +393,7 @@ import { goalPercent, goalSetLine, goalSetText } from './goal';
 import plainText from './plainText';
 import { startUrl, statusKey } from './workspaceStatus';
 import scopeText from './scope';
+import { campaignSegment, countsAlso, qualityUrl } from './spellings';
 import {
   CATEGORY,
   campaignPageUrl,
@@ -418,6 +430,8 @@ interface State {
   reportOnlyToggled: boolean | null;
   /** phases whose cards are all shown (each shows CARDS_PER_PHASE at first) */
   expanded: Record<string, boolean>;
+  /** campaigns Matomo counts under several spellings (data quality findings) */
+  spellingsOpen: number;
   /** the active list is empty while archived campaigns exist (asked only then) */
   allArchived: boolean;
 }
@@ -441,6 +455,8 @@ export default defineComponent({
     feedback: { type: Object as PropType<FeedbackSettings | null>, default: null },
     /** the kit's tip line after the feedback row (Promo\PromoLine); null: none */
     promo: { type: Object as PropType<PromoVariables | null>, default: null },
+    /** the line in its place on the result of an ad campaign; null: none */
+    adPromo: { type: Object as PropType<PromoVariables | null>, default: null },
   },
   components: {
     ActivityIndicator,
@@ -466,6 +482,7 @@ export default defineComponent({
       notice: null,
       reportOnlyToggled: null,
       expanded: {},
+      spellingsOpen: 0,
       allArchived: false,
     };
   },
@@ -596,6 +613,8 @@ export default defineComponent({
     },
     statusKey,
     startUrl,
+    countsAlso,
+    qualityUrl,
     tr(key: string, ...args: string[]): string {
       return translate(PREFIX + key, ...args);
     },
@@ -647,6 +666,7 @@ export default defineComponent({
         const details = checklist.items.find((i) => i.key === 'campaign_details');
         this.allArchived = !this.showArchived && rows.length === 0
           && !!details && details.count > 0;
+        this.countOpenSpellings(current);
         return undefined;
       }).catch((e: Error) => {
         if (current === overviewLoads) {
@@ -657,6 +677,22 @@ export default defineComponent({
           this.loading = false;
         }
       });
+    },
+    /** asked after the campaigns are there, for users who can put spellings together */
+    countOpenSpellings(current: number) {
+      this.spellingsOpen = 0;
+      if (!this.canWrite || this.showArchived || this.rows.length < 2) {
+        return;
+      }
+      fetchQualityIssues(this.idSite, this.period, this.date, this.segment).then((issues) => {
+        if (current === overviewLoads) {
+          // Matomo counts at least two of the spellings, and they are open to be counted together:
+          // values with links of their own each may be different campaigns, an archived one stays
+          // apart
+          this.spellingsOpen = issues.variants.filter((g) => !g.maybeDistinct
+            && g.values.filter((v) => v.visits > 0 && !v.archived).length > 1).length;
+        }
+      }).catch(() => undefined);
     },
     toggleShowArchived() {
       this.showArchived = !this.showArchived;
@@ -716,7 +752,7 @@ export default defineComponent({
       return goalSetText(row, this);
     },
     goalLine(row: CampaignRow): string {
-      return goalSetLine(row, this);
+      return goalSetLine(row, this, 'GoalResultOnPage');
     },
     goalText(row: CampaignRow): string {
       if (!row.goal) {
@@ -740,8 +776,7 @@ export default defineComponent({
      * report would stay empty there)
      */
     analyseUrl(row: CampaignRow): string {
-      // with the campaign referrer type: a website or search engine could carry the same name
-      const segment = `referrerType==campaign;referrerName==${encodeURIComponent(row.campaign)}`;
+      const segment = campaignSegment(row.campaign, row.spellings);
       const base = `idSite=${this.idSite}&period=${encodeURIComponent(this.period)}`
         + `&date=${encodeURIComponent(this.date)}`;
       return `?module=CoreHome&action=index&${base}#?${base}`

@@ -14,6 +14,7 @@ use Piwik\Plugin\Manager as PluginManager;
 use Piwik\Plugins\FeinwerkCampaignManager\Campaign\CampaignKey;
 use Piwik\Plugins\FeinwerkCampaignManager\Campaign\Overview;
 use Piwik\Plugins\FeinwerkCampaignManager\Campaign\Phase;
+use Piwik\Plugins\FeinwerkCampaignManager\Campaign\Spellings;
 use Piwik\Plugins\FeinwerkCampaignManager\Dao\CampaignDao;
 use Piwik\Plugins\FeinwerkCampaignManager\Dao\LinkDao;
 use Piwik\Plugins\FeinwerkCampaignManager\Http\InvalidInputException;
@@ -34,10 +35,11 @@ class CampaignService
     public function __construct(
         private CampaignDao $dao,
         private LinkDao $links,
-        private CampaignReports $reports,
+        private CampaignNumbers $numbers,
         private Today $today,
         private Messages $messages,
-        private WorkspaceCampaigns $workspace
+        private WorkspaceCampaigns $workspace,
+        private CampaignSpellings $spellings
     ) {
     }
 
@@ -46,25 +48,70 @@ class CampaignService
      * campaign's own and count all visits (and a segment would make Matomo archive the whole day window).
      *
      * @param string $status active, archived or all
-     * @return list<array> rows of Overview::build
+     * @return list<array> rows of Overview::build, each with its further spellings
      */
     public function overview(int $idSite, string $period, string $date, string $segment, string $status): array
     {
+        return $this->rows($idSite, $period, $date, $segment, $status, $this->workspace->forSite($idSite));
+    }
+
+    /**
+     * The running campaigns of the overview, most visits in the period first, for the dashboard widget: with the
+     * workspace's campaigns as a page read them last, because a dashboard never asks the platform. Their status decides
+     * as on the overview: a campaign that is live there runs on after its last day until someone ends it.
+     *
+     * @return list<array> rows as in overview()
+     */
+    public function running(int $idSite, string $period, string $date, string $segment): array
+    {
+        $rows = array_filter(
+            $this->rows($idSite, $period, $date, $segment, 'active', $this->workspace->lastKnown($idSite)),
+            static fn(array $row): bool => $row['phase'] === Phase::RUNNING
+        );
+        // equal numbers keep the overview's order
+        usort($rows, static fn(array $a, array $b): int => $b['period']['visits'] <=> $a['period']['visits']);
+        return $rows;
+    }
+
+    /**
+     * @param array<string, array> $workspace the workspace's campaigns, see Overview::build
+     * @return list<array>
+     */
+    private function rows(int $idSite, string $period, string $date, string $segment, string $status, array $workspace): array
+    {
         $today = $this->today->forSite($idSite);
         $details = $this->domainDetails($idSite);
-        $workspace = $this->workspace->forSite($idSite);
+        $spellings = $this->spellings->among($idSite, $details + $workspace);
         [$from, $to] = Overview::window($details, $today, $workspace, $status);
-        return Overview::build(
+        return self::withSpellings($spellings, Overview::build(
             $details,
-            $this->linkCounts($idSite),
-            $this->reports->forPeriod($idSite, $period, $date, $segment),
-            $this->reports->daily($idSite, $from, $to, ''),
+            $this->linkCounts($idSite, $spellings),
+            $this->numbers->forPeriod($idSite, $period, $date, $segment, $spellings),
+            $this->numbers->daily($idSite, $from, $to, '', $spellings),
             $today,
             $status,
-            $this->linkStates($idSite, $today),
+            $this->linkStates($idSite, $today, $spellings),
             $workspace,
-            fn(array $keys): array => $this->reports->lastVisits($idSite, $keys, $today)
-        );
+            fn(array $keys): array => $this->numbers->lastVisits($idSite, $keys, $today, $spellings)
+        ));
+    }
+
+    /**
+     * @param list<array> $rows
+     * @return list<array> each row with the further spellings its numbers and links count
+     */
+    private static function withSpellings(Spellings $spellings, array $rows): array
+    {
+        return array_map(static fn(array $row): array => $row + ['spellings' => $spellings->of($row['campaign'])], $rows);
+    }
+
+    /**
+     * The spellings counted together on the website, without those that are campaigns of their own; a value with its
+     * campaign: a page or an API client may still use the other spelling.
+     */
+    public function spellings(int $idSite): Spellings
+    {
+        return $this->spellings->among($idSite, $this->domainDetails($idSite) + $this->workspace->forSite($idSite));
     }
 
     /**
@@ -73,34 +120,36 @@ class CampaignService
      */
     public function one(int $idSite, string $campaign, string $period, string $date, string $segment): array
     {
-        $key = $this->key($campaign);
-        return $this->rowOf($idSite, $key, $this->reports->forPeriod($idSite, $period, $date, $segment));
+        $spellings = $this->spellings($idSite);
+        $key = $spellings->campaignOf($this->key($campaign));
+        return $this->rowOf($idSite, $key, $this->numbers->forPeriod($idSite, $period, $date, $segment, $spellings), $spellings);
     }
 
     /**
      * The row of one campaign key with the numbers of its period already read (with the page's segment); reads only
      * this key's days, without segment (see overview()).
      *
-     * @param array<string, array> $numbers report key => numbers of the period (only the key's report form,
-     *        Overview::reportKey(), is used)
+     * @param string $key the campaign itself, no further spelling of it (spellings())
+     * @param array<string, array> $numbers report key => numbers of the period, spellings added up (only the key's
+     *        report form, Overview::reportKey(), is used)
      * @throws NotFoundException as one()
      */
-    public function rowOf(int $idSite, string $key, array $numbers): array
+    public function rowOf(int $idSite, string $key, array $numbers, Spellings $spellings): array
     {
         $details = array_intersect_key($this->domainDetails($idSite), [$key => true]);
-        $links = array_intersect_key($this->linkCounts($idSite), [$key => true]);
+        $links = array_intersect_key($this->linkCounts($idSite, $spellings), [$key => true]);
         $reported = Overview::reportKey($key);
         $numbers = array_intersect_key($numbers, [$reported => true]);
         $today = $this->today->forSite($idSite);
         $workspace = array_intersect_key($this->workspace->forSite($idSite), [$key => true]);
         // one campaign, shown whatever its state: its own days count, archived or not
         [$from, $to] = Overview::window($details, $today, $workspace, 'all');
-        $daily = $this->reports->daily($idSite, $from, $to, '', [$reported]);
-        $states = array_intersect_key($this->linkStates($idSite, $today), [$key => true]);
-        $lastVisits = fn(array $keys): array => $this->reports->lastVisits($idSite, $keys, $today);
+        $daily = $this->numbers->daily($idSite, $from, $to, '', $spellings, [$reported]);
+        $states = array_intersect_key($this->linkStates($idSite, $today, $spellings), [$key => true]);
+        $lastVisits = fn(array $keys): array => $this->numbers->lastVisits($idSite, $keys, $today, $spellings);
         foreach (Overview::build($details, $links, $numbers, $daily, $today, 'all', $states, $workspace, $lastVisits) as $row) {
             if ($row['campaign'] === $key) {
-                return $row;
+                return self::withSpellings($spellings, [$row])[0];
             }
         }
         throw new NotFoundException($this->messages->campaignNotFound($key, $idSite));
@@ -133,6 +182,7 @@ class CampaignService
         if ($existing !== null) {
             return ['row' => $existing, 'existed' => true];
         }
+        $this->spellings->assertNoSpelling($idSite, 'campaign', $key);
         try {
             $this->dao->insert($values + [
                 'idsite' => $idSite, 'campaign' => $key, 'created_by' => $login, 'created_at' => $now,
@@ -191,7 +241,7 @@ class CampaignService
         } catch (\Throwable $e) {
             $goals = 0;
         }
-        $links = array_sum($this->linkCounts($idSite));
+        $links = array_sum($this->linkCounts($idSite, new Spellings()));
         // archived campaigns had their details too: the step stays done when every campaign is archived
         $details = count($this->dao->all($idSite));
         $mcr = PluginManager::getInstance()->isPluginActivated(InstanceContext::MCR) ? 1 : 0;
@@ -237,12 +287,12 @@ class CampaignService
         return $out;
     }
 
-    /** @return array<string, int> key => active saved links */
-    private function linkCounts(int $idSite): array
+    /** @return array<string, int> campaign => active saved links, those of its further spellings included */
+    private function linkCounts(int $idSite, Spellings $spellings): array
     {
         $out = [];
         foreach ($this->links->knownValues($idSite)['campaign'] ?? [] as $value => $count) {
-            $key = CampaignKey::of((string) $value);
+            $key = $spellings->campaignOf(CampaignKey::of((string) $value));
             if ($key !== '') {
                 $out[$key] = ($out[$key] ?? 0) + (int) $count;
             }
@@ -253,13 +303,14 @@ class CampaignService
     /**
      * @return array<string, array{draft: int, live: int, ended: int, plannedOn: ?string, inUse: bool}> key => active saved
      *         links per status, the day of the newest planned one (Phase::isPlannedLink): its first day of use, or
-     *         without one the day it was saved; and whether a live one has reached that day
+     *         without one the day it was saved; and whether a live one has reached that day; the links of a campaign's
+     *         further spellings included
      */
-    private function linkStates(int $idSite, string $today): array
+    private function linkStates(int $idSite, string $today, Spellings $spellings): array
     {
         $out = [];
         foreach ($this->links->statusValues($idSite) as $row) {
-            $key = CampaignKey::of((string) $row['campaign']);
+            $key = $spellings->campaignOf(CampaignKey::of((string) $row['campaign']));
             if ($key === '') {
                 continue;
             }

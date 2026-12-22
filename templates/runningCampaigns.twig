@@ -1,0 +1,63 @@
+{# the dashboard widget "Running campaigns"; every campaign name and spelling is untrusted text, so nothing here is raw #}
+<div class="fwcmp-running">
+{% if segmentWaits and shown is not null %}
+    <div class="fwcmp-hint fwcmp-running__note">{{ 'FeinwerkCampaignManager_SegmentNotProcessed'|translate }}</div>
+{% endif %}
+{% if shown is null %}
+    <div class="fwcmp-running__empty">{{ 'FeinwerkCampaignManager_WidgetRunningFailed'|translate }}</div>
+{% elseif shown.rows is empty %}
+    <div class="fwcmp-running__empty">
+        <strong>{{ 'FeinwerkCampaignManager_WidgetRunningNone'|translate }}</strong>
+        <span>{{ 'FeinwerkCampaignManager_WidgetRunningNoneHelp'|translate }}</span>
+        {% if builderUrl %}<a href="{{ builderUrl|e('html_attr') }}">{{ 'FeinwerkCampaignManager_OpenBuilder'|translate }}</a>{% endif %}
+    </div>
+{% else %}
+    <table class="dataTable fwcmp-running__table">
+        <thead>
+            <tr>
+                <th>{{ 'FeinwerkCampaignManager_FieldCampaign'|translate }}</th>
+                <th class="fwcmp-running__num" title="{{ 'FeinwerkCampaignManager_WidgetRunningVisitsHelp'|translate|e('html_attr') }}">{{ 'FeinwerkCampaignManager_Visits'|translate }}</th>
+            </tr>
+        </thead>
+        <tbody>
+        {% for row in shown.rows %}
+            <tr>
+                <td class="fwcmp-running__main">
+                    {% if row.url %}<a class="fwcmp-running__name" href="{{ row.url|e('html_attr') }}"{% if row.nameTitle %} title="{{ row.nameTitle|e('html_attr') }}"{% endif %}>{{ row.name }}</a>
+                    {% else %}<span class="fwcmp-running__name"{% if row.nameTitle %} title="{{ row.nameTitle|e('html_attr') }}"{% endif %}>{{ row.name }}</span>{% endif %}
+                    {% if row.spellings %}<span class="fwcmp-running__spellings"{% if row.spellingsTitle %} title="{{ row.spellingsTitle|e('html_attr') }}"{% endif %}>{{ row.spellings }}</span>{% endif %}
+                    {% for warning in row.warnings %}
+                    <span class="fwcmp-running__warning" title="{{ warning.text|e('html_attr') }}"><span aria-hidden="true">{{ warning.short }}</span><span class="fwcmp-sr-only">{{ warning.text }}</span></span>
+                    {% endfor %}
+                    {% if row.goalPercent is not null %}
+                    <span class="fwcmp-running__goal" title="{{ row.goal|e('html_attr') }}">
+                        <span class="fwcmp-goal__bar" aria-hidden="true"><span class="fwcmp-goal__fill" style="width: {{ min(100, row.goalPercent) }}%"></span></span>
+                        <span aria-hidden="true">{{ row.goalPercent }} %</span><span class="fwcmp-sr-only">{{ row.goal }}</span>
+                    </span>
+                    {% elseif row.goal %}<span class="fwcmp-running__goalset">{{ row.goal }}</span>{% endif %}
+                </td>
+                <td class="fwcmp-running__num">{{ row.visits }}</td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    {% if overviewUrl %}
+    <div class="fwcmp-running__all">
+        <a href="{{ overviewUrl|e('html_attr') }}">{{ shown.running > shown.rows|length
+            ? 'FeinwerkCampaignManager_WidgetRunningMore'|translate(shown.running)
+            : 'FeinwerkCampaignManager_WidgetRunningAll'|translate }}</a>
+    </div>
+    {% elseif shown.running > shown.rows|length %}
+    <div class="fwcmp-running__all">{{ 'FeinwerkCampaignManager_WidgetRunningShown'|translate(shown.rows|length, shown.running) }}</div>
+    {% endif %}
+{% endif %}
+{% if feedback %}
+    <div class="fwcmp-running__feedback"
+         vue-entry="FeinwerkCampaignManager.FeedbackBar"
+         id-site="{{ idSite|e('html_attr') }}"
+         topic="{{ 'running_campaigns'|json_encode|e('html_attr') }}"
+         question="{{ 'FeinwerkCampaignManager_WidgetRunningFeedback'|translate|json_encode|e('html_attr') }}"
+         short-question="{{ 'FeinwerkCampaignManager_WidgetRunningFeedbackShort'|translate|json_encode|e('html_attr') }}"
+         feedback="{{ feedback|json_encode|e('html_attr') }}"></div>
+{% endif %}
+</div>

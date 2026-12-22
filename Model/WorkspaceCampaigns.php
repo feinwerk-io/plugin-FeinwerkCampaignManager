@@ -60,6 +60,41 @@ class WorkspaceCampaigns
     }
 
     /**
+     * The campaigns forSite() found last, never with a call to the platform: for what runs outside the plugin's own
+     * pages. Without a page view in the last days there are none.
+     *
+     * @return array<string, array{id: string, name: string, status: string, startsOn: ?string, endsOn: ?string, appUrl: ?string}>
+     */
+    public function lastKnown(int $idSite): array
+    {
+        try {
+            if (Piwik::isUserIsAnonymous() || !Connection::isConnected()) {
+                return [];
+            }
+            return self::byKey($this->platform->lastCampaignsForSite($idSite));
+        } catch (\Throwable $e) {
+            return [];
+        }
+    }
+
+    /**
+     * The campaign keys of the campaigns forSite() found last, for any user: they only decide which numbers belong
+     * together and are never shown. No call to the platform.
+     *
+     * @return list<string>
+     */
+    public function lastKnownKeys(int $idSite): array
+    {
+        try {
+            return Connection::isConnected()
+                ? array_map('strval', array_keys(self::byKey($this->platform->lastCampaignsForSite($idSite))))
+                : [];
+        } catch (\Throwable $e) {
+            return [];
+        }
+    }
+
+    /**
      * @param list<mixed> $rows rows of GET /campaigns
      * @return array<string, array{id: string, name: string, status: string, startsOn: ?string, endsOn: ?string, appUrl: ?string}>
      */

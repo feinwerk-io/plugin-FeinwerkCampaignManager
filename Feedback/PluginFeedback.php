@@ -25,7 +25,7 @@ class PluginFeedback
 {
     public const PLUGIN = 'FeinwerkCampaignManager';
     /** the questions (store "topic") this plugin asks; the API accepts only these */
-    public const TOPICS = ['overview', 'link_builder', 'saved_links', 'data_quality', 'campaign_pages'];
+    public const TOPICS = ['overview', 'link_builder', 'saved_links', 'data_quality', 'campaign_pages', 'running_campaigns'];
     public const DEFAULT_STORE = 'https://plugins.feinwerk.io';
     private const CONNECTOR_FACTORY = '\\Piwik\\Plugins\\FeinwerkMarketplaceConnector\\MarketplaceClientFactory';
     private const TIMEOUT = 3; // seconds; the same in every plugin (feedback kit)

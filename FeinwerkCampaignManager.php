@@ -49,6 +49,7 @@ class FeinwerkCampaignManager extends \Piwik\Plugin
         (new CampaignDao())->uninstall();
         Option::deleteLike(PluginFeedback::THROTTLE_OPTION_PREFIX . '%');
         \Piwik\Plugins\FeinwerkCampaignManager\Model\TemplateStore::deleteAll();
+        \Piwik\Plugins\FeinwerkCampaignManager\Model\SpellingStore::deleteAll();
     }
 
     /** A deleted user's feedback throttles go with them. */
@@ -57,12 +58,13 @@ class FeinwerkCampaignManager extends \Piwik\Plugin
         Option::deleteLike(PluginFeedback::userOptionPattern((string) $login));
     }
 
-    /** the saved links, campaign details and builder templates of a deleted website go with it */
+    /** the saved links, campaign details, builder templates and spellings of a deleted website go with it */
     public function onSiteDeleted($idSite): void
     {
         (new LinkDao())->deleteSite((int) $idSite);
         (new CampaignDao())->deleteSite((int) $idSite);
         (new \Piwik\Plugins\FeinwerkCampaignManager\Model\TemplateStore())->deleteSite((int) $idSite);
+        (new \Piwik\Plugins\FeinwerkCampaignManager\Model\SpellingStore())->deleteSite((int) $idSite);
     }
 
     public function getStylesheetFiles(&$files): void

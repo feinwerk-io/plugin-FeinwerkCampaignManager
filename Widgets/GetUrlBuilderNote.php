@@ -11,7 +11,6 @@ namespace Piwik\Plugins\FeinwerkCampaignManager\Widgets;
 
 use Piwik\Common;
 use Piwik\Piwik;
-use Piwik\Plugins\FeinwerkCampaignManager\Categories\CampaignsCategory;
 use Piwik\Plugins\FeinwerkCampaignManager\Categories\LinkBuilderSubcategory;
 use Piwik\Widget\Widget;
 use Piwik\Widget\WidgetConfig;
@@ -50,13 +49,6 @@ class GetUrlBuilderNote extends Widget
     /** The link builder page for the website and period the user is looking at */
     public static function builderUrl(int $idSite, string $period, string $date): string
     {
-        $params = http_build_query(['idSite' => $idSite, 'period' => $period, 'date' => $date], '', '&', PHP_QUERY_RFC3986);
-        $hash = http_build_query(
-            ['idSite' => $idSite, 'period' => $period, 'date' => $date, 'category' => CampaignsCategory::ID, 'subcategory' => LinkBuilderSubcategory::ID],
-            '',
-            '&',
-            PHP_QUERY_RFC3986
-        );
-        return 'index.php?module=CoreHome&action=index&' . $params . '#?' . $hash;
+        return PageUrl::to(LinkBuilderSubcategory::ID, $idSite, $period, $date);
     }
 }

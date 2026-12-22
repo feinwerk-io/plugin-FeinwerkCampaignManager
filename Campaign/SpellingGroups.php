@@ -20,10 +20,10 @@ use Piwik\Plugins\FeinwerkCampaignManager\Link\ValueNormalizer;
 final class SpellingGroups
 {
     /**
-     * @param array<string, array{visits: int, conversions: int, savedLinks: int, hasDetails: bool}> $values value =>
+     * @param array<string, array{visits: int, conversions: int, savedLinks: int, hasDetails: bool, archived?: bool}> $values value =>
      *        numbers (values as Matomo and the links carry them, already cleaned)
      * @return list<array{suggested: string, visits: int, values: list<array{value: string, visits: int,
-     *         conversions: int, savedLinks: int, hasDetails: bool}>}> groups of two or more values, most visits first;
+     *         conversions: int, savedLinks: int, hasDetails: bool, archived: bool}>}> groups of two or more values, most visits first;
      *         values in a group: the suggested spelling first, then by visits
      */
     public static function of(array $values): array
@@ -101,6 +101,7 @@ final class SpellingGroups
                     'conversions' => (int) $n['conversions'],
                     'savedLinks' => (int) $n['savedLinks'],
                     'hasDetails' => (bool) $n['hasDetails'],
+                    'archived' => !empty($n['archived']),
                 ];
             }
             usort($rows, static function (array $a, array $b): int {

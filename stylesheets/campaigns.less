@@ -9,6 +9,7 @@
 .fwcmp-quality,
 .fwcmp-pages,
 .fwcmp-platform,
+.fwcmp-running,
 .fwcmp-platformstatus {
   --fwcmp-text: var(--theme-color-text, #212121);
   --fwcmp-text-light: var(--theme-color-text-light, #444);
@@ -33,6 +34,7 @@
 [data-theme-mode="dark"] .fwcmp-quality,
 [data-theme-mode="dark"] .fwcmp-pages,
 [data-theme-mode="dark"] .fwcmp-platform,
+[data-theme-mode="dark"] .fwcmp-running,
 [data-theme-mode="dark"] .fwcmp-platformstatus {
   --fwcmp-error: #ef9a9a;
   --fwcmp-warning: #ffcc80;
@@ -46,6 +48,7 @@
   [data-theme-mode="auto"] .fwcmp-quality,
   [data-theme-mode="auto"] .fwcmp-pages,
   [data-theme-mode="auto"] .fwcmp-platform,
+  [data-theme-mode="auto"] .fwcmp-running,
   [data-theme-mode="auto"] .fwcmp-platformstatus {
     --fwcmp-error: #ef9a9a;
     --fwcmp-warning: #ffcc80;
@@ -210,6 +213,8 @@ select.fwcmp-input option {
 }
 
 .fwcmp-chip {
+  // holds its screen reader text, which a cut off long value would otherwise put beside the page
+  position: relative;
   max-width: 100%;
   padding: 2px 10px;
   border: 1px solid var(--fwcmp-border);
@@ -439,7 +444,8 @@ table.fwcmp-table th.fwcmp-table__actions {
   font-size: 12px;
   cursor: pointer;
 
-  &:disabled {
+  &:disabled,
+  &[aria-disabled="true"] {
     opacity: 0.6;
     cursor: default;
   }
@@ -1114,6 +1120,54 @@ table.fwcmp-table th.fwcmp-table__actions {
   color: var(--fwcmp-text-light);
 }
 
+.fwcmp-variants .fwcmp-linkbutton {
+  margin: 0;
+  font-size: 12px;
+}
+
+.fwcmp-linkbutton[aria-disabled="true"] {
+  opacity: 0.6;
+  cursor: default;
+}
+
+// what a click has just changed, in the place of the card it changed
+.fwcmp-undo {
+  flex-flow: row wrap;
+  align-content: flex-start;
+  align-items: baseline;
+  gap: 4px 8px;
+  border-left: 3px solid var(--fwcmp-accent);
+  overflow-wrap: anywhere;
+
+  .fwcmp-linkbutton {
+    margin: 0;
+  }
+
+  .fwcmp-msg {
+    width: 100%;
+  }
+}
+
+// "also counts ...": long campaign values wrap anywhere
+.fwcmp-spellings {
+  overflow-wrap: anywhere;
+}
+
+// the campaign table: the line wraps, or it pushes the row's actions out of the card
+.fwcmp-table__mainvalue .fwcmp-spellings {
+  display: block;
+  max-width: none;
+  white-space: normal;
+}
+
+.fwcmp-campaign__spellings {
+  margin: 0 0 12px;
+}
+
+.fwcmp-overview__spellings {
+  margin: 0 0 12px;
+}
+
 // the scope and the segment note above the tiles keep their distance
 .fwcmp-quality__tiles {
   display: grid;
@@ -1385,6 +1439,13 @@ table.fwcmp-table th.fwcmp-table__actions {
 
 @media (max-width: 900px) {
   .fwcmp-pages table.fwcmp-table.entityTable {
+    .fwcmp-stacked();
+  }
+}
+
+// the websites of the connection: four short columns, stacked only on a phone
+@media (max-width: 600px) {
+  .fwcmp-platform table.fwcmp-platform__table.entityTable {
     .fwcmp-stacked();
   }
 }
@@ -1949,6 +2010,8 @@ table.fwcmp-table th.fwcmp-table__actions {
 // the campaign value in the table stays one piece: on its own line under the name where it does not fit beside it
 .fwcmp-pages__table .fwcmp-card__value {
   display: inline-block;
+  // the distance to the workspace link: Matomo's table rules take the link's own margin away
+  margin-right: 6px;
   white-space: nowrap;
 }
 
@@ -2205,4 +2268,110 @@ table.dataTable.fwcmp-pages__table th .fwcmp-sort {
   .fwcmp-linkbutton.fwcmp-tpl__delete {
     margin: 0;
   }
+}
+
+// dashboard widget "Running campaigns" (templates/runningCampaigns.twig): readable down to about 240 px, a dashboard's
+// narrowest columns: two columns, the goal under the name; names take two lines, spellings one (whole text in the title)
+// (Matomo's own rules for .dataTable are strong: hence the table's class twice)
+.fwcmp-running table.fwcmp-running__table.fwcmp-running__table {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  table-layout: fixed;
+
+  th,
+  td {
+    padding-left: 20px;
+    padding-right: 8px;
+    text-align: left;
+    vertical-align: top;
+  }
+
+  .fwcmp-running__num {
+    width: 88px;
+    padding-left: 0;
+    padding-right: 20px;
+    text-align: right;
+    white-space: nowrap;
+  }
+}
+
+.fwcmp-running__goal {
+  // reaches below the visits (88 px, less their 20 px distance to the edge), so the per cent stand under them
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 2px -76px 0 0;
+  font-size: 12px;
+  line-height: 18px;
+  white-space: nowrap;
+
+  .fwcmp-goal__bar {
+    flex: 1 1 auto;
+    height: 5px;
+    margin: 0;
+  }
+}
+
+.fwcmp-running__goalset {
+  display: block;
+  color: var(--fwcmp-text-lighter);
+}
+
+.fwcmp-running__name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.fwcmp-running__spellings {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fwcmp-running__goalset,
+.fwcmp-running__spellings,
+.fwcmp-running__warning {
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.fwcmp-running__spellings {
+  color: var(--fwcmp-text-lighter);
+}
+
+.fwcmp-running__warning {
+  display: block;
+  color: var(--fwcmp-warning);
+}
+
+.fwcmp-running__all,
+.fwcmp-running__note,
+.fwcmp-running__empty {
+  padding: 8px 20px;
+}
+
+.fwcmp-running__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.fwcmp-running__all a {
+  text-decoration: none;
+
+  &:hover,
+  &:focus {
+    text-decoration: underline;
+  }
+}
+
+.fwcmp-running__feedback {
+  padding: 0 20px 6px;
 }

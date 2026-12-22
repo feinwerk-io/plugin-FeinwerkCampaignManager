@@ -12,17 +12,27 @@
 <template>
   <!-- the shared footer layout: one row,
        never wrapped, the question cut with an ellipsis, borderless thumbs, a quiet Support
-       link at the end; after a vote the thanks takes the place of question and thumbs -->
+       link at the end; after a vote the thanks takes the place of question and thumbs. In a
+       very narrow widget (is-narrow, see fit()) a short question and the support icon show;
+       screen readers keep the whole question and the word -->
   <div
-    v-if="feedback.enabled || feedback.supportUrl"
+    v-if="!embedded && (feedback.enabled || feedback.supportUrl)"
+    ref="row"
     class="fwcmp-feedback"
     :class="{ 'is-voted': vote !== '' }"
   >
     <template v-if="feedback.enabled">
       <span
         class="fwcmp-feedback__question"
+        ref="question"
         :title="question"
       >{{ question }}</span>
+      <span
+        v-if="shortQuestion"
+        class="fwcmp-feedback__short"
+        :title="question"
+        aria-hidden="true"
+      >{{ shortQuestion }}</span>
       <button
         v-for="choice in choices"
         :key="choice"
@@ -46,7 +56,7 @@
           />
         </svg>
       </button>
-      <span class="fwcmp-feedback__thanks" role="status">{{ thanks }}</span>
+      <span ref="thanks" class="fwcmp-feedback__thanks" role="status">{{ thanks }}</span>
     </template>
     <a
       v-if="feedback.supportUrl"
@@ -61,18 +71,23 @@
       height="14"
       aria-hidden="true"
       focusable="false"
-    ><circle cx="12" cy="12" r="9" /><path :d="helpPath" /></svg>{{ tr('Support') }}</a>
+    ><circle cx="12" cy="12" r="9" /><path :d="helpPath" /></svg><span
+      class="fwcmp-feedback__word"
+    >{{ tr('Support') }}</span></a>
   </div>
 </template>
 
 <script lang="ts">
-import { defineComponent, PropType } from 'vue';
-import { AjaxHelper, translate } from 'CoreHome';
+import { defineComponent, markRaw, PropType } from 'vue';
+import { AjaxHelper, MatomoUrl, translate } from 'CoreHome';
 
 const PLUGIN = 'FeinwerkCampaignManager';
 
 /** a thumb outline (24 x 24); the down thumb is the same, rotated */
 const THUMB_PATH = 'M3 10h4v10H3zM7 10l4-7c1.3 0 2.2 1.1 2 2.4L12.4 9H19a2 2 0 0 1 2 2.3l-1.2 7A2 2 0 0 1 17.8 20H7';
+
+/** a question (after a vote: the thanks) with less room than this and cut is only a scrap */
+const ROOM = 110;
 
 type Vote = 'up' | 'down';
 
@@ -104,15 +119,27 @@ export default defineComponent({
     topic: { type: String, required: true },
     /** the question, already translated */
     question: { type: String, required: true },
+    /** asks the same in 12 to 14 characters; only for a row that can stand in a narrow widget */
+    shortQuestion: { type: String, default: '' },
     feedback: {
       type: Object as PropType<FeedbackSettings>,
       default: () => ({ enabled: false, supportUrl: '', version: '' }),
     },
   },
   data() {
-    return { vote: storedVote(this.topic, this.feedback.version) as '' | Vote };
+    return {
+      vote: storedVote(this.topic, this.feedback.version) as '' | Vote,
+      resized: null as ResizeObserver | null,
+    };
   },
   computed: {
+    /**
+     * a widget on an embedded dashboard: the server leaves the row out of a single embedded widget,
+     * but a dashboard's widgets are loaded by a request that does not tell; no row in embeds
+     */
+    embedded(): boolean {
+      return MatomoUrl.urlParsed.value.module === 'Widgetize';
+    },
     choices(): Vote[] {
       return ['up', 'down'];
     },
@@ -129,7 +156,36 @@ export default defineComponent({
       return this.vote === 'up' ? this.tr('FeedbackThanks') : this.tr('FeedbackThanksDown');
     },
   },
+  watch: {
+    vote: { handler: 'fit', flush: 'post' },
+  },
+  mounted() {
+    this.fit();
+    const row = this.$refs.row as HTMLElement | undefined;
+    if (this.shortQuestion && row && typeof window.ResizeObserver === 'function') {
+      // a hidden row has no width: it is measured when it appears
+      this.resized = markRaw(new window.ResizeObserver(() => this.fit()));
+      this.resized.observe(row);
+    }
+  },
+  beforeUnmount() {
+    if (this.resized) {
+      this.resized.disconnect();
+    }
+  },
   methods: {
+    /** is-narrow on a row that leaves the question only a scrap; measured without the class */
+    fit() {
+      const row = this.$refs.row as HTMLElement | undefined;
+      if (!this.shortQuestion || !row) {
+        return;
+      }
+      row.classList.remove('is-narrow');
+      const text = (this.vote ? this.$refs.thanks : this.$refs.question) as HTMLElement | undefined;
+      if (text && text.clientWidth < ROOM && text.scrollWidth > text.clientWidth + 1) {
+        row.classList.add('is-narrow');
+      }
+    },
     tr(key: string): string {
       return translate(`${PLUGIN}_${key}`);
     },

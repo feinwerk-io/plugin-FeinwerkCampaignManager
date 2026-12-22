@@ -9,6 +9,8 @@
 
 namespace Piwik\Plugins\FeinwerkCampaignManager\Link;
 
+use Piwik\Plugins\FeinwerkCampaignManager\Campaign\KnownCampaigns;
+
 /**
  * Turns a link draft into a CheckedLink: cleans the values, builds the URL and collects errors and warnings.
  * Knows nothing of Matomo; the caller passes in what it read from the instance.
@@ -17,17 +19,17 @@ final class LinkCheck
 {
     /**
      * @param string[] $siteUrls the website's main and alias URLs
-     * @param array<string, string[]> $knownValues field => values already in use on the website, most used first
+     * @param array<string, string[]> $knownValues field => values already in use on the website, most used first; the
+     *                                             campaign's are in $campaigns
      * @param bool $lowercase whether values are stored in lower case (the website's option)
-     * @param array<string, string[]> $inUse field => further values in use (campaign details of the website): a value
-     *                                       in use gets no hyphen hint, so a running campaign keeps its spelling
+     * @param KnownCampaigns $campaigns the website's campaigns a campaign value is compared with
      */
     public function __construct(
         private ParameterSets $sets,
         private array $siteUrls,
         private array $knownValues,
         private bool $lowercase,
-        private array $inUse = []
+        private KnownCampaigns $campaigns
     ) {
     }
 
@@ -79,9 +81,11 @@ final class LinkCheck
             }
 
             if ($field !== Fields::ID) {
-                $known = NearDuplicates::find($value, $this->knownValues[$field] ?? []);
-                if ($known !== null) {
-                    $warnings[] = self::message($field, 'near_duplicate', ['value' => $value, 'known' => $known]);
+                $similar = $field === Fields::CAMPAIGN
+                    ? $this->campaigns->similar($value)
+                    : self::ofLinks(NearDuplicates::find($value, $this->knownValues[$field] ?? []));
+                if ($similar !== null) {
+                    $warnings[] = self::message($field, 'near_duplicate', ['value' => $value] + $similar);
                 } elseif ($field !== Fields::KEYWORD && ValueNormalizer::hyphenated($value) !== $value
                     && !$this->inUse($field, $value)) {
                     // spaces and "+" are encoded in the link and invite other spellings; keywords keep their words
@@ -102,11 +106,14 @@ final class LinkCheck
         return new CheckedLink($targetUrl, $set, $clean, $url, $errors, $warnings);
     }
 
-    /** whether a saved link or the website's campaign details already use the value (case as the option says) */
+    /** whether the website already uses the value (any case): changing it would split what it stands for */
     private function inUse(string $field, string $value): bool
     {
+        if ($field === Fields::CAMPAIGN) {
+            return $this->campaigns->isKnown($value);
+        }
         $needle = mb_strtolower($value, 'UTF-8');
-        foreach (array_merge($this->knownValues[$field] ?? [], $this->inUse[$field] ?? []) as $used) {
+        foreach ($this->knownValues[$field] ?? [] as $used) {
             if (mb_strtolower((string) $used, 'UTF-8') === $needle) {
                 return true;
             }
@@ -126,12 +133,22 @@ final class LinkCheck
         if ($hyphenated === $value || $hyphenated === '') {
             return [];
         }
-        // saved links first, then campaign details: a planned campaign's spelling wins over a third one
-        $known = array_values(array_unique(array_merge($this->knownValues[$field] ?? [], $this->inUse[$field] ?? [])));
-        $spelling = in_array($hyphenated, $known, true) ? $hyphenated : NearDuplicates::find($hyphenated, $known);
-        return $spelling !== null
-            ? [self::message($field, 'near_duplicate', ['value' => $value, 'known' => $spelling])]
+        if ($field === Fields::CAMPAIGN && $this->campaigns->isArchived($hyphenated)) {
+            return [];
+        }
+        $known = $this->knownValues[$field] ?? [];
+        $similar = $field === Fields::CAMPAIGN
+            ? $this->campaigns->spellingFor($hyphenated)
+            : self::ofLinks(in_array($hyphenated, $known, true) ? $hyphenated : NearDuplicates::find($hyphenated, $known));
+        return $similar !== null
+            ? [self::message($field, 'near_duplicate', ['value' => $value] + $similar)]
             : [self::message($field, 'not_clean', ['value' => $value, 'clean' => $hyphenated])];
+    }
+
+    /** @return array{known: string, reason: string, visits: int}|null */
+    private static function ofLinks(?string $known): ?array
+    {
+        return $known === null ? null : ['known' => $known, 'reason' => KnownCampaigns::LINKS, 'visits' => 0];
     }
 
     private static function message(string $field, string $code, array $details = []): array

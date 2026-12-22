@@ -26,18 +26,31 @@ final class Numbers
         if ($key === '') {
             return;
         }
-        $row = $this->byKey[$key] ?? ['visits' => 0, 'conversions' => 0, 'revenue' => 0.0, 'goals' => []];
-        $row['visits'] += $visits;
-        $row['conversions'] += $conversions;
-        $row['revenue'] += $revenue;
+        $row = ['visits' => $visits, 'conversions' => $conversions, 'revenue' => $revenue, 'goals' => []];
         foreach ($goals as $idGoal => $goal) {
-            $was = $row['goals'][(int) $idGoal] ?? ['conversions' => 0, 'revenue' => 0.0];
-            $row['goals'][(int) $idGoal] = [
-                'conversions' => $was['conversions'] + (int) $goal['conversions'],
-                'revenue' => $was['revenue'] + (float) $goal['revenue'],
+            $row['goals'][(int) $idGoal] = ['conversions' => (int) $goal['conversions'], 'revenue' => (float) $goal['revenue']];
+        }
+        $this->byKey[$key] = isset($this->byKey[$key]) ? self::sum($this->byKey[$key], $row) : $row;
+    }
+
+    /**
+     * @param array{visits: int, conversions: int, revenue: float, goals: array<int, array{conversions: int, revenue: float}>} $a
+     * @param array{visits: int, conversions: int, revenue: float, goals: array<int, array{conversions: int, revenue: float}>} $b
+     * @return array{visits: int, conversions: int, revenue: float, goals: array<int, array{conversions: int, revenue: float}>}
+     */
+    public static function sum(array $a, array $b): array
+    {
+        $a['visits'] += $b['visits'];
+        $a['conversions'] += $b['conversions'];
+        $a['revenue'] += $b['revenue'];
+        foreach ($b['goals'] as $idGoal => $goal) {
+            $was = $a['goals'][$idGoal] ?? ['conversions' => 0, 'revenue' => 0.0];
+            $a['goals'][$idGoal] = [
+                'conversions' => $was['conversions'] + $goal['conversions'],
+                'revenue' => $was['revenue'] + $goal['revenue'],
             ];
         }
-        $this->byKey[$key] = $row;
+        return $a;
     }
 
     /** @return array<string, array{visits: int, conversions: int, revenue: float, goals: array}> */

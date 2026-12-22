@@ -79,6 +79,9 @@
                     :title="tr('PlatformOpenCampaignTooltip')"
                     :aria-label="tr('PlatformOpenCampaignOf', label(row))"
                   >Feinwerk Campaigns<span class="icon-outlink" aria-hidden="true" /></a>
+                  <span v-if="row.spellings.length" class="fwcmp-table__note fwcmp-spellings">
+                    {{ countsAlso(row.spellings, tr) }}
+                  </span>
                 </span>
               </td>
               <td :data-label="tr('LinkStatusHead')">
@@ -148,6 +151,7 @@ import ActionMenu, { ActionMenuItem } from './ActionMenu.vue';
 import { CampaignRow } from './api';
 import { campaignPageUrl, tableSort } from './campaignPage';
 import { goalPercent, goalSetText } from './goal';
+import { countsAlso } from './spellings';
 import shortDay from './shortDay';
 import { startUrl, statusKey } from './workspaceStatus';
 
@@ -249,6 +253,7 @@ export default defineComponent({
   },
   methods: {
     statusKey,
+    countsAlso,
     ariaSort(key: string): 'ascending' | 'descending' | undefined {
       if (this.sortKey !== key) {
         return undefined;

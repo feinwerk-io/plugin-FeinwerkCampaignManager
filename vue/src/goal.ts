@@ -44,17 +44,34 @@ export function goalSetText(row: CampaignRow, f: GoalFormat): string {
   );
 }
 
-/** why there is no progress yet: the start is to come, or missing; '' for long ended campaigns */
-export function goalSetNote(row: CampaignRow, f: GoalFormat): string {
+/**
+ * Without progress a campaign's end lies at least 92 days back or is still to come, so any number
+ * of days in between tells the two apart, whatever the time zone.
+ */
+function endedLongAgo(row: CampaignRow): boolean {
+  return !!row.endDate
+    && Date.now() - Date.parse(`${row.endDate}T00:00:00Z`) > 60 * 86400000;
+}
+
+/**
+ * Why there is no progress, by the dates and not by the phase (a campaign can be archived or live
+ * before its first day): the start is missing or to come, or the campaign ended too long ago.
+ *
+ * @param longAgo the text for the last case: the overview reads 92 days, a campaign's page its own
+ */
+export function goalSetNote(row: CampaignRow, f: GoalFormat, longAgo = 'GoalTooLongAgo'): string {
   if (!row.startDate) {
     return f.tr('GoalNeedsStart');
   }
-  return row.phase === 'preparing' ? f.tr('GoalCountsFrom', f.day(row.startDate)) : '';
+  if (endedLongAgo(row)) {
+    return f.tr(longAgo);
+  }
+  return row.phase === 'archived' ? '' : f.tr('GoalCountsFrom', f.day(row.startDate));
 }
 
 /** both in one line: "Goal: 500 visits. Progress counts from 12/28." */
-export function goalSetLine(row: CampaignRow, f: GoalFormat): string {
+export function goalSetLine(row: CampaignRow, f: GoalFormat, longAgo?: string): string {
   const text = goalSetText(row, f);
-  const note = text ? goalSetNote(row, f) : '';
+  const note = text ? goalSetNote(row, f, longAgo) : '';
   return note ? `${text}. ${note}` : text;
 }

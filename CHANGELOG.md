@@ -1,5 +1,30 @@
 # Changelog
 
+## 5.7.0
+
+- Data quality: "Count together" adds up the spelling variants of a campaign, for example "newsletter-november" and
+  "newsletter_november". The overview, the campaign's page and its goal then count them as one campaign, for past days
+  too, and name the other spellings. One click takes it back; Matomo's own reports stay as they are.
+- Overview: for users with write access a line says how many campaigns Matomo counts under several spellings and leads
+  to the data quality page.
+- Dashboard widget "Running campaigns": the running campaigns with their visits in the selected period, progress towards
+  the goal and warnings. Each name leads to the campaign's page.
+- Link builder: the hint for a value almost the same as an existing one now also knows planned campaigns and the values
+  Matomo counted lately, not only those of saved links, and leads to the spelling that counts. Planned campaigns stand
+  first among the suggestions.
+- Campaign page: where Matomo counts only some of the links apart, the reason stands once above the table instead of in
+  every row.
+- Campaigns overview: the goal of a campaign that ended more than 92 days ago says that its result is on the campaign's
+  page, instead of standing there without a reason.
+- Connection to Feinwerk Campaigns: when the trial or the workspace has ended, the texts say what still works: existing
+  short links and QR codes keep redirecting for 12 months after the end. For print and events the link builder names the
+  QR code whose target can still be changed after printing. The admin page's list of websites fits a phone.
+- Tips: the result of a campaign with paid links names Feinwerk Conversions API instead of the page's usual tip
+  (administrators and super users; "promotions = 0" switches it off as before). A tip on a paid plugin names its free
+  trial with the price beside it, where the trial can start in this Matomo (Feinwerk Connector 5.16.0 or newer).
+- API: new methods getCampaignSpellings, addCampaignSpellings and removeCampaignSpellings; campaigns carry "spellings",
+  the values their numbers add up.
+
 ## 5.6.1
 
 - Campaign page: where Matomo counts only the whole campaign and none of its links apart, the page lists the links and

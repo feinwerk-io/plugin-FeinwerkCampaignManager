@@ -249,20 +249,25 @@ class LinkDao
     }
 
     /**
-     * The active links whose campaign value is the given key (CampaignKey): the index finds the candidates, the key
-     * decides (the column's collation may also match other accents).
+     * The active links whose campaign value is one of the given keys (CampaignKey): the index finds the candidates, the
+     * keys decide (the column's collation may also match other accents).
      *
+     * @param non-empty-list<string> $keys
      * @return list<array> newest change first
      */
-    public function activeByCampaign(int $idSite, string $key): array
+    public function activeByCampaign(int $idSite, array $keys): array
     {
         $rows = Db::fetchAll(
-            'SELECT * FROM ' . self::tableName() . ' WHERE idsite = ? AND campaign = ? AND archived_at IS NULL ORDER BY updated_at DESC, idlink DESC',
-            [$idSite, $key]
+            sprintf(
+                'SELECT * FROM %s WHERE idsite = ? AND campaign IN (%s) AND archived_at IS NULL ORDER BY updated_at DESC, idlink DESC',
+                self::tableName(),
+                implode(', ', array_fill(0, count($keys), '?'))
+            ),
+            array_merge([$idSite], $keys)
         );
         return array_values(array_filter(
             $rows,
-            static fn(array $row): bool => \Piwik\Plugins\FeinwerkCampaignManager\Campaign\CampaignKey::of((string) $row['campaign']) === $key
+            static fn(array $row): bool => in_array(\Piwik\Plugins\FeinwerkCampaignManager\Campaign\CampaignKey::of((string) $row['campaign']), $keys, true)
         ));
     }
 

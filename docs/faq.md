@@ -4,15 +4,19 @@ Yes. Campaign Manager is free and licensed under the GPL v3 or later. Admins and
 
 __What does Campaign Manager add to Matomo's own campaign reports?__
 
-Matomo counts campaigns once visits with campaign parameters arrive. Campaign Manager helps before and after that: it builds consistent links, saves them for the whole team and gives each campaign a period, a goal and notes. The overview shows all campaigns by phase with goal progress, and the data quality page finds spelling variants that Matomo counts as separate campaigns.
+Matomo counts campaigns once visits with campaign parameters arrive. Campaign Manager helps before and after that: it builds consistent links, saves them for the whole team and gives each campaign a period, a goal and notes. The overview shows all campaigns by phase with goal progress, and the data quality page finds spelling variants that Matomo counts as separate campaigns and counts them together on request.
 
 __Where do I find it?__
 
-Under Campaigns › Overview for every website you can view, as cards or as a table. The same menu has the Link builder, Saved links and Data quality.
+Under Campaigns › Overview for every website you can view, as cards or as a table. The same menu has the Link builder, Saved links and Data quality. For your dashboard there is the widget Running campaigns with visits, goal progress and warnings.
 
 __Where do the numbers come from?__
 
 All visits, conversions and revenue come from Matomo's own campaign report and, when active, from Marketing Campaigns Reporting. Campaign Manager reads the archived reports, so the usual archiving by cron job is enough.
+
+__Can I add up a campaign that Matomo counts under several spellings?__
+
+Yes. On the data quality page, Count together adds up the variants, for example newsletter-november and newsletter_november. The overview, the campaign's page and its goal then count them as one campaign, for past days too. One click takes it back. Matomo's own reports stay as they are and still show each spelling in its own row.
 
 __Do I need the Marketing Campaigns Reporting plugin?__
 
@@ -28,7 +32,7 @@ A new link is a draft and can change freely. It is live once you mark it live, i
 
 __Where is my data stored?__
 
-Saved links, campaign details and adapted channel templates stay in your Matomo database. Without a connection to Feinwerk Campaigns, the only thing that leaves your Matomo is a feedback vote when someone clicks a thumb. When a super user connects Matomo to Feinwerk Campaigns, their browser sends the platform the address of this Matomo, a return address, a check value and, to prefill sign-in or sign-up, their e-mail address and the websites of this Matomo (id, name and addresses). Connected, your Matomo server calls the platform only with the connection's access key: to read the workspace's websites, naming convention (with its channels and ad platforms) and campaigns and to create campaigns, links, short links and QR codes. No visitor data and no Matomo access token go to the platform.
+Saved links, campaign details, adapted channel templates and the spellings you count together stay in your Matomo database. Without a connection to Feinwerk Campaigns, the only thing that leaves your Matomo is a feedback vote when someone clicks a thumb. When a super user connects Matomo to Feinwerk Campaigns, their browser sends the platform the address of this Matomo, a return address, a check value and, to prefill sign-in or sign-up, their e-mail address and the websites of this Matomo (id, name and addresses). Connected, your Matomo server calls the platform only with the connection's access key: to read the workspace's websites, naming convention (with its channels and ad platforms) and campaigns and to create campaigns, links, short links and QR codes. No visitor data and no Matomo access token go to the platform.
 
 __Which Matomo versions and permissions does Campaign Manager need?__
 

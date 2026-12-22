@@ -19,9 +19,9 @@ Feinwerk Campaign Manager builds every link in Matomo itself and checks it while
 - **Checked while you type:** the link is built right away. You see when the target is not one of the website's
   addresses, when it already carries campaign parameters, when Matomo would not store a value, and when another saved
   link already carries the link ID you typed.
-- **Consistent spelling:** values you already use are one click away, campaign values Matomo counted in the last 30
-  days follow them (marked with a dashed frame), and a value that is almost the same as an existing one ("Newsletter",
-  "news-letter", "newsleter") gets a hint with the existing spelling, so Matomo counts both together.
+- **Consistent spelling:** your planned campaigns are one click away, then the values saved links use, then the
+  campaign values Matomo counted in the last 30 days (marked with a dashed frame). A value that is almost the same as
+  one of them ("news-letter", "newsleter") gets a hint with the existing spelling, so Matomo counts both together.
 - **The right parameter names:** utm (read by Matomo and other tools), mtm, or the names your Matomo is configured for.
 - **One list for the whole team:** saved links are shared by everyone with access to the website, with search, notes,
   dates of use, copy, edit and archive, and with the visits and conversions of each link.
@@ -31,6 +31,11 @@ Feinwerk Campaign Manager builds every link in Matomo itself and checks it while
   one-page summary to print or save as PDF.
 - **Data quality:** spelling variants that Matomo counts as separate campaigns, with the spelling to keep, and the
   campaign values that no saved link explains.
+- **Spellings counted together:** one click adds up the variants of a campaign ("newsletter-november" and
+  "newsletter_november") in the overview, on the campaign's page and for its goal, for past days too. One more click
+  takes it back, and Matomo's own reports stay as they are.
+- **On your dashboard:** the widget **Running campaigns** shows the running campaigns with their visits, the progress
+  towards the goal and warnings.
 - **Ready for Marketing Campaigns Reporting:** with that free plugin active, the builder offers group, placement and a
   link ID, so each saved link can be counted on its own. Without it Matomo keeps only the campaign name and keyword of
   a link, so the overview recommends it.
@@ -87,7 +92,9 @@ campaign appears when it has details, a saved link, or visits in the selected pe
 processes only in its archiving run, the page says that its numbers can show 0 until then. Campaign values Matomo counted without details or saved link (the 20
 with the most visits) come last in their own group **Only counted in Matomo**, closed while planned campaigns exist. Each card shows visits, conversions and revenue for the period and segment selected at the top,
 the period of the campaign, its saved links and, with a goal, the progress since the start (the overview looks back 92
-days at most). A running campaign without a visit two days after its start gets a warning.
+days at most). A running campaign without a visit two days after its start gets a warning. Where Matomo counts a
+campaign under several spellings, users with write access see a line above the campaigns that says how many and leads to
+*Data quality*; a campaign whose spellings you count together names them ("also counts newsletter_november").
 
 **New campaign** and **Edit details** open a panel for the campaign value, a display name, start and end, a goal and
 notes. **New link** opens the link builder with the campaign filled in, **Analyse in Matomo** opens Matomo's visitor
@@ -113,8 +120,8 @@ its first visit, to its end or today, at most 92 days), whatever period is selec
 - **Progress:** visits, conversions and revenue against the goal, the share of the time passed, warnings (no visit
   since the start, a live link with a link ID of its own quiet for 5 days), Matomo's own evolution graph of the campaign (of Marketing Campaigns Reporting's campaign report while that plugin is active) and
   the campaign's links, with numbers per link where Matomo counts them apart (by a link ID with Marketing Campaigns
-  Reporting, or by their own keyword). Where it counts only the whole campaign, the page says why instead of repeating
-  the campaign's total for each link.
+  Reporting, or by their own keyword). Where it counts only the whole campaign for all or some of the links, the page
+  says why instead of repeating the campaign's total for each link.
 - **Result:** reached, exceeded or missed (or an interim result while it runs), the best and the weakest link where
   links are counted by a link ID of their own, notes and learnings, and links into Matomo's visitor log with the campaign as
   segment (and into devices, pages and goals where Matomo archives segments on request).
@@ -161,12 +168,25 @@ can still change, everything else goes into a new link (**Use the values for a n
 ### Campaigns › Data quality
 
 Matomo counts every spelling of a campaign value as a campaign of its own: "newsletter-november",
-"newsletter_november" and "newsleter-november" are three campaigns, and their numbers cannot be merged afterwards.
+"newsletter_november" and "newsleter-november" are three campaigns in its reports, for good.
 **Spelling variants** shows such groups among the values of the selected period and the saved links (the same apart
-from case and separators, or one typing error apart), with the recommended spelling first (the one most saved links
-use, then the most visits) and **New link** with it. **Without a saved link** lists the campaign values Matomo counted
-in the period that no saved link and no campaign details explain, most visits first, with **New link** and
+from case and separators, or one typing error apart), with the recommended spelling first (that of a campaign with
+details or of the connected workspace, then the one others already count with, then the one most saved links use, then the
+most visits) and **New link** with it. **Count together** adds the variants up: from then on the overview,
+the campaign's page and its goal count them as one campaign, for past days too. Matomo's own reports still count them
+apart, and the list of saved links keeps showing each link's visits under its own spelling. The group **Counted together**
+lists these campaigns; there each spelling can count separately again. A value that has campaign details of its own stays a
+campaign of its own. **Without a saved link** lists the campaign values Matomo counted in the period that no saved link and no campaign details explain, most visits first, with **New link** and
 **Analyse in Matomo**.
+
+### Dashboard widget Running campaigns
+
+Add it to a dashboard under *Campaigns › Running campaigns*. It lists up to ten running campaigns, most visits in the
+selected period first, with the progress towards their goal and their warnings; each name leads to the campaign's page.
+With more than ten, up to three places go to campaigns without a visit since their start. Running campaigns without
+campaign details and saved links appear when they have visits in that period. The widget never asks Feinwerk Campaigns
+itself: it shows campaigns of a connected workspace as a page of the plugin last read them, for up to 7 days. Embedded in
+another page the widget shows the campaigns without links.
 
 ### Connection to Feinwerk Campaigns (optional)
 
@@ -214,6 +234,9 @@ Send changes as POST requests.
 | `getLinkResults` | Visits, conversions and revenue of the saved links of one list page for a period, with how each link is counted | `method=FeinwerkCampaignManager.getLinkResults&idSite=1&period=month&date=today&status=active&limit=100&offset=0` |
 | `getCampaignResults` | One campaign over its own days: totals, a daily series, its links with their numbers, warnings | `method=FeinwerkCampaignManager.getCampaignResults&idSite=1&campaign=autumn-sale-2026` |
 | `getQualityIssues` | Spelling variants and campaign values without a saved link for a period | `method=FeinwerkCampaignManager.getQualityIssues&idSite=1&period=month&date=today` |
+| `getCampaignSpellings` | Which campaign values count together as one campaign | `method=FeinwerkCampaignManager.getCampaignSpellings&idSite=1` |
+| `addCampaignSpellings` | Counts further spellings together with a campaign | `method=FeinwerkCampaignManager.addCampaignSpellings&idSite=1&campaign=newsletter-november&spellings[]=newsletter_november` |
+| `removeCampaignSpellings` | Counts one spelling, or all of a campaign, separately again | `method=FeinwerkCampaignManager.removeCampaignSpellings&idSite=1&campaign=newsletter-november` |
 | `getSetupChecklist` | What the website still lacks for campaign work (required steps and the recommended Marketing Campaigns Reporting) | `method=FeinwerkCampaignManager.getSetupChecklist&idSite=1` |
 | `getConnectionStatus` | Whether this Matomo is connected to the Feinwerk Campaigns platform and which platform features work | `method=FeinwerkCampaignManager.getConnectionStatus` |
 | `getPlatformWebsites` | This Matomo's websites against the websites of the Feinwerk Campaigns workspace, and how each was matched (super users) | `method=FeinwerkCampaignManager.getPlatformWebsites&limit=100&offset=0` |
@@ -236,7 +259,7 @@ Send changes as POST requests.
 | `restoreLink` | Brings an archived link back | `method=FeinwerkCampaignManager.restoreLink&idSite=1&idLink=7` |
 | `getLink` | One saved link | `method=FeinwerkCampaignManager.getLink&idSite=1&idLink=7` |
 | `getLinks` | The saved links, with search, status and paging; with `idLink` just that link (an empty list when it does not exist) | `method=FeinwerkCampaignManager.getLinks&idSite=1&status=active&search=newsletter&limit=100&offset=0` |
-| `getSuggestions` | Values of one field the website's links already use, most used first | `method=FeinwerkCampaignManager.getSuggestions&idSite=1&field=source&query=news` |
+| `getSuggestions` | Values of one field to suggest: for the campaign planned campaigns first, then the values saved links use, then those Matomo counted lately | `method=FeinwerkCampaignManager.getSuggestions&idSite=1&field=source&query=news` |
 | `sendFeedback` | Sends a thumbs-up or thumbs-down for one of the plugin's questions to Feinwerk (see Feedback and support) | `method=FeinwerkCampaignManager.sendFeedback&idSite=1&topic=link_builder&vote=up` |
 
 The website option above is changed with Matomo's own `SitesManager.updateSite`, for example
@@ -245,8 +268,8 @@ and read back with `getParameterSets` (`lowercaseValues`).
 
 ## Your data
 
-Saved links, campaign details (tables `fw_campaigns_link` and `fw_campaigns_campaign`) and adapted channel templates
-(Matomo's options table) stay in your Matomo database.
+Saved links, campaign details (tables `fw_campaigns_link` and `fw_campaigns_campaign`), adapted channel templates and
+the spellings you count together (Matomo's options table) stay in your Matomo database.
 Without a connection to Feinwerk Campaigns, the only thing that leaves your Matomo is a feedback vote when someone clicks
 a thumb (next section).
 
@@ -263,8 +286,8 @@ policy (section on the Matomo plugin).
 
 ## Feedback and support
 
-At the end of the overview, the link builder, the list of saved links and the data quality page you can tell us with
-one click whether they help you.
+At the end of the overview, the link builder, the list of saved links, the data quality page and the dashboard widget
+you can tell us with one click whether they help you.
 Your vote goes from your Matomo server to Feinwerk together with the plugin and Matomo version, your browser family
 and the interface language, nothing else. To switch the question off:
 
@@ -278,13 +301,16 @@ feedback = 0
 ## Tips from Feinwerk
 
 Below that question, users with admin access to at least one website and super users see one short line with a tip on
-another Feinwerk offer, for example the Feinwerk Campaigns platform or Matomo hosting. It appears only in Matomo's
+another Feinwerk offer, for example the Feinwerk Campaigns platform or Matomo hosting. On the result of a campaign with
+paid links (for example medium "cpc" or "paid_social") it is the one on Feinwerk Conversions API. It appears only in Matomo's
 interface, never in API results, exports, email reports or embedded widgets, and never for a Feinwerk plugin you
 already have installed. "×" hides a tip for 30 days in your browser. The tips are part of the plugin: nothing is loaded
 from outside and nothing is sent. Links to Feinwerk pages open in a new tab and carry only the campaign parameters
 `mtm_campaign`, `mtm_source` and `mtm_content`; the tip on the Feinwerk Connector opens its installer under
 Administration or Matomo's Marketplace (super users) or plugins.matomo.org (other administrators), and super users get
-no tip on it where Matomo cannot install from its Marketplace. To switch the tips off for this plugin, add to
+no tip on it where Matomo cannot install from its Marketplace. Where a free trial of a paid plugin can start in your
+Matomo (the Feinwerk Connector knows), the tip on it names the trial with the price beside it, and a super user's link
+opens the connector's window of the plugin. To switch the tips off for this plugin, add to
 `config/config.ini.php`:
 
 ```ini

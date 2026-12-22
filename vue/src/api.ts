@@ -127,8 +127,11 @@ export interface LinkPage {
 export interface Suggestion {
   value: string;
   links: number;
-  /** links: a saved link uses it; report: counted by Matomo in the last 30 days (campaign only) */
-  source: 'links' | 'report';
+  /**
+   * campaign: it has campaign details; links: a saved link uses it; report: counted by Matomo in
+   * the last 30 days (campaign and report only for the campaign field)
+   */
+  source: 'campaign' | 'links' | 'report';
   visits: number;
 }
 
@@ -407,6 +410,8 @@ export interface CampaignRow {
   warnings: string[];
   /** while connected: the workspace campaign with this value */
   platform: { id: string, name: string, status: string, appUrl: string | null } | null;
+  /** further campaign values counted together with this one, their numbers included above */
+  spellings: string[];
 }
 
 export interface CampaignDetails {
@@ -516,15 +521,23 @@ export interface QualityValue {
   conversions: number;
   savedLinks: number;
   hasDetails: boolean;
+  /** its campaign details are archived: a campaign of its own, never counted with another */
+  archived: boolean;
 }
 
 export interface QualityIssues {
   /** values Matomo counts apart although they mean one campaign; suggested first in values */
-  variants: { suggested: string, visits: number, maybeDistinct: boolean, values: QualityValue[] }[];
+  variants: {
+    suggested: string, reason: 'campaign' | 'together' | 'links' | 'visits', visits: number,
+    maybeDistinct: boolean, values: QualityValue[],
+  }[];
+  /** campaigns with further spellings counted with them, the campaign's own spelling first */
+  together: { campaign: string, visits: number, values: QualityValue[] }[];
   /** counted values without a saved link or details, most visits first (at most 50) */
-  unexplained: { value: string, visits: number, conversions: number }[];
+  unexplained: { value: string, visits: number, conversions: number, spellings: string[] }[];
   counts: {
-    variants: number, unexplained: number, unexplainedVisits: number, campaignVisits: number,
+    variants: number, together: number, unexplained: number,
+    unexplainedVisits: number, campaignVisits: number,
     /** the unexplained values in no variant group (those are counted with their group) */
     unexplainedApart: number, unexplainedApartVisits: number,
   };
@@ -539,6 +552,31 @@ export function fetchQualityIssues(
   return AjaxHelper.fetch({
     method: `${MODULE}.getQualityIssues`, idSite, period, date, segment,
   }, QUIET);
+}
+
+/** counts further spellings of a campaign value together with it (undone by the next call) */
+export function addCampaignSpellings(
+  idSite: number,
+  campaign: string,
+  spellings: string[],
+): Promise<{ campaign: string, spellings: string[] }> {
+  return AjaxHelper.post(
+    { method: `${MODULE}.addCampaignSpellings`, idSite },
+    { campaign, spellings },
+    QUIET,
+  );
+}
+
+export function removeCampaignSpelling(
+  idSite: number,
+  campaign: string,
+  spelling: string,
+): Promise<{ campaign: string, spellings: string[] }> {
+  return AjaxHelper.post(
+    { method: `${MODULE}.removeCampaignSpellings`, idSite },
+    { campaign, spelling },
+    QUIET,
+  );
 }
 
 export interface CampaignResults {

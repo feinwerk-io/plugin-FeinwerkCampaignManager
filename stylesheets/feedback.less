@@ -14,6 +14,7 @@
 // never wraps; the question ends with an ellipsis (full text in its title), borderless thumbs, a quiet grey Support link
 // with a help icon at the end. After a vote the thanks takes the place of question and thumbs.
 .fwcmp-feedback {
+  position: relative;
   display: flex;
   flex-wrap: nowrap;
   align-items: center;
@@ -31,6 +32,29 @@
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+// the short question, only in a very narrow row (is-narrow, FeedbackBar.vue)
+.fwcmp-feedback__short {
+  display: none;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.fwcmp-feedback.is-narrow:not(.is-voted) .fwcmp-feedback__short {
+  display: inline;
+}
+
+// there the whole question and the word "Support" stay for screen readers only
+.fwcmp-feedback.is-narrow .fwcmp-feedback__question,
+.fwcmp-feedback.is-narrow .fwcmp-feedback__word {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
 }
 
 .fwcmp-feedback__thumb {
@@ -59,6 +83,11 @@
   stroke-width: 1.8;
   stroke-linejoin: round;
   stroke-linecap: round;
+}
+
+// not Matomo's turquoise button:focus after a click (2.5:1 with the grey icon)
+.fwcmp-feedback .fwcmp-feedback__thumb:focus {
+  background: transparent;
 }
 
 .fwcmp-feedback__thumb:focus-visible,

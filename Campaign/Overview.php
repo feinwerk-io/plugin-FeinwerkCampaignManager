@@ -258,6 +258,17 @@ final class Overview
     }
 
     /**
+     * Goal progress in whole per cent; a goal just missed never reads 100 % (as goalPercent() in the pages).
+     *
+     * @param array{value: float, target: float, progress: ?float} $goal from goal()
+     */
+    public static function goalPercent(array $goal): int
+    {
+        $percent = (int) round((float) ($goal['progress'] ?? 0) * 100);
+        return $goal['value'] < $goal['target'] ? min(99, $percent) : $percent;
+    }
+
+    /**
      * @param string $metric visits, conversions or revenue
      * @return int|float
      */

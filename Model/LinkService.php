@@ -10,6 +10,7 @@
 namespace Piwik\Plugins\FeinwerkCampaignManager\Model;
 
 use Piwik\Db;
+use Piwik\Plugins\FeinwerkCampaignManager\Campaign\KnownCampaigns;
 use Piwik\Plugins\FeinwerkCampaignManager\Dao\CampaignDao;
 use Piwik\Plugins\FeinwerkCampaignManager\Dao\LinkDao;
 use Piwik\Plugins\FeinwerkCampaignManager\Http\InvalidInputException;
@@ -37,7 +38,9 @@ class LinkService
         private Messages $messages,
         private LinkLiveDetector $detector,
         private Today $today,
-        private CampaignDao $campaigns
+        private CampaignDao $campaigns,
+        private CampaignSpellings $spellings,
+        private CountedCampaigns $counted
     ) {
     }
 
@@ -57,8 +60,7 @@ class LinkService
             $this->context->siteUrls($idSite),
             $known,
             $this->context->lowercaseValues($idSite),
-            // campaigns with details keep their spelling: no hyphen hint for them
-            [Fields::CAMPAIGN => $this->campaigns->values($idSite)]
+            $this->knownCampaigns($idSite, $known[Fields::CAMPAIGN] ?? [])
         );
         try {
             $checked = $check->check($targetUrl, $setKey, $values);
@@ -74,6 +76,16 @@ class LinkService
             }
         }
         return $checked;
+    }
+
+    /** @param list<string> $linked the campaign values of the saved links, most used first */
+    private function knownCampaigns(int $idSite, array $linked): KnownCampaigns
+    {
+        $details = [[], []];
+        foreach ($this->campaigns->all($idSite) as $row) {
+            $details[$row['archived_at'] === null ? 0 : 1][] = (string) $row['campaign'];
+        }
+        return new KnownCampaigns($linked, $details[0], $details[1], $this->counted->visits($idSite), $this->spellings->forSite($idSite));
     }
 
     /** the saved link with the same URL on this website, if any */

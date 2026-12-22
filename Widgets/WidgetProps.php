@@ -10,6 +10,7 @@
 namespace Piwik\Plugins\FeinwerkCampaignManager\Widgets;
 
 use Piwik\Common;
+use Piwik\Plugins\FeinwerkCampaignManager\Promo\AdCampaignLine;
 use Piwik\Plugins\FeinwerkCampaignManager\Promo\PromoLine;
 
 /**
@@ -27,6 +28,12 @@ final class WidgetProps
         return self::promoFor(self::isEmbedded(), static function () use ($idSite): ?array {
             return PromoLine::current($idSite);
         });
+    }
+
+    /** The line on the result of an ad campaign (Promo\AdCampaignLine), for the same users and pages as promo() */
+    public static function adPromo(): ?array
+    {
+        return self::promoFor(self::isEmbedded(), [AdCampaignLine::class, 'current']);
     }
 
     /**

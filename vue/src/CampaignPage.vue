@@ -65,6 +65,14 @@
           {{ periodText(results.campaign) }}<template v-if="dayOf">, {{ dayOf }}</template>
         </span>
       </div>
+      <!-- further spellings counted with this campaign: every number of the page includes them -->
+      <div
+        v-if="results.campaign.spellings.length"
+        class="fwcmp-hint fwcmp-spellings fwcmp-campaign__spellings"
+      >
+        {{ countsAlso(results.campaign.spellings, tr) }}
+        <a v-if="canWrite" :href="qualityUrl()">{{ tr('SpellingsChange') }}</a>
+      </div>
       <!-- the campaign's own days at a glance, above the tabs -->
       <dl class="fwcmp-campaign__kpis">
         <div>
@@ -254,6 +262,7 @@
           class="fwcmp-campaign__chart"
         >
           <WidgetLoader :widget-params="chartParams" :widget-name="tr('VisitsPerDay')" />
+          <div v-if="spellingsBeyondGraph" class="fwcmp-hint">{{ spellingsBeyondGraph }}</div>
         </div>
         <h4 class="fwcmp-step__title">{{ tr('PerLink') }}</h4>
         <div v-if="!results.links.length" class="fwcmp-quality__none">
@@ -262,10 +271,12 @@
         <!-- no link is counted apart: the campaign's total next to each would look like a
           comparison, so the table names the links and the line says why there are no numbers -->
         <PerLinkHint
-          v-if="results.links.length && !countsLinks"
+          v-if="results.links.length && (!countsLinks || linksWithout)"
           class="fwcmp-campaign__perlink"
           :mcr-active="mcrActive"
           :marketplace-url="marketplaceUrl"
+          :without="countsLinks ? linksWithout : 0"
+          :total="results.links.length"
         />
         <div v-if="results.links.length" class="fwcmp-tablewrap">
           <table v-content-table class="entityTable dataTable fwcmp-table fwcmp-campaign__links">
@@ -303,10 +314,10 @@
                 </td>
                 <template v-if="countsLinks">
                   <td class="fwcmp-table__num" :data-label="tr('Visits')">
-                    <!-- a link counted only with the campaign, next to links with numbers: none -->
-                    <span v-if="campaignOnly(item)" class="fwcmp-table__value">-<span
-                      class="fwcmp-table__basis"
-                    >{{ tr('LastVisitNotPerLink') }}</span></span>
+                    <!-- a link counted only with the campaign: the line above says why -->
+                    <template v-if="campaignOnly(item)"><span aria-hidden="true">-</span><span
+                      class="fwcmp-sr-only"
+                    >{{ tr('LastVisitNotPerLink') }}</span></template>
                     <span v-else class="fwcmp-table__value">
                       {{ item.results ? number(item.results.visits) : '-' }}
                       <span
@@ -321,14 +332,14 @@
                   </td>
                   <td :data-label="tr('LastVisit')">
                     <template v-if="item.lastVisitDay">{{ day(item.lastVisitDay) }}</template>
-                    <!-- an empty cell says why: "none yet" only for a link counted on its own -->
+                    <!-- counted only with the campaign: the line above says why -->
+                    <template v-else-if="campaignOnly(item)"><span aria-hidden="true">-</span><span
+                      class="fwcmp-sr-only"
+                    >{{ tr('LastVisitNotPerLink') }}</span></template>
                     <span
-                      v-else-if="!campaignOnly(item) && (!item.results || ownNumbers(item))"
+                      v-else
                       class="fwcmp-table__note"
-                    >{{ tr('NoVisitYet') }}</span>
-                    <span v-else class="fwcmp-table__value">-<span
-                      class="fwcmp-table__basis"
-                    >{{ tr('LastVisitNotPerLink') }}</span></span>
+                    >{{ tr(neverVisited(item) ? 'NoVisitYet' : 'LastVisitNotPerLink') }}</span>
                   </td>
                 </template>
               </tr>
@@ -477,10 +488,26 @@
       :question="tr('FeedbackQuestion_campaign_pages')"
       :feedback="feedback"
     />
-    <PromoLine
-      :promo="promo"
-      :dismiss-label="tr('PromoDismiss')"
-    />
+    <!-- a frame of its own per line: the kit's script takes a hidden line out of the page, and
+      Vue needs the place to put the other one. Which line it is, only the results tell -->
+    <div
+      v-if="showsAdLine"
+      key="ad-line"
+    >
+      <PromoLine
+        :promo="adPromo"
+        :dismiss-label="tr('PromoDismiss')"
+      />
+    </div>
+    <div
+      v-else-if="results || error"
+      key="page-line"
+    >
+      <PromoLine
+        :promo="promo"
+        :dismiss-label="tr('PromoDismiss')"
+      />
+    </div>
   </div>
 </template>
 
@@ -504,6 +531,7 @@ import ActionMenu, { ActionMenuItem } from './ActionMenu.vue';
 import CampaignDetailsPanel from './CampaignDetailsPanel.vue';
 import PerLinkHint from './PerLinkHint.vue';
 import FeedbackBar, { FeedbackSettings } from './FeedbackBar.vue';
+import hasPaidMedium from './paidMedium';
 import PromoLine, { PromoVariables } from './PromoLine.vue';
 import copyText from './clipboard';
 import {
@@ -517,6 +545,13 @@ import plainText from './plainText';
 import shortDay from './shortDay';
 import { startUrl, statusKey } from './workspaceStatus';
 import { CATEGORY, campaignPageUrl } from './campaignPage';
+import {
+  campaignSegment,
+  countsAlso,
+  GRAPH_LINES,
+  graphLabel,
+  qualityUrl,
+} from './spellings';
 
 const PREFIX = 'FeinwerkCampaignManager_';
 const TABS = ['prepare', 'progress', 'result'];
@@ -581,6 +616,8 @@ export default defineComponent({
     feedback: { type: Object as PropType<FeedbackSettings | null>, default: null },
     /** the kit's tip line after the feedback row (Promo\PromoLine); null: none */
     promo: { type: Object as PropType<PromoVariables | null>, default: null },
+    /** the line in its place on the result of an ad campaign; null: none */
+    adPromo: { type: Object as PropType<PromoVariables | null>, default: null },
   },
   components: {
     ActivityIndicator,
@@ -671,6 +708,11 @@ export default defineComponent({
     },
     checks(): { key: string, done: boolean }[] {
       return this.results ? this.checksFor(this.results) : [];
+    },
+    /** the result of an ad campaign: the line about its conversions in the tip line's place */
+    showsAdLine(): boolean {
+      return this.tab === 'result' && !!this.adPromo && !!this.results
+        && hasPaidMedium(this.results.links.map((l) => l.link.values.medium));
     },
     /** the tab in the hash, else by phase: preparing, running, ended or archived */
     tab(): string {
@@ -792,6 +834,10 @@ export default defineComponent({
     countsLinks(): boolean {
       return !!this.results && this.results.links.some((l) => !this.campaignOnly(l));
     },
+    /** links Matomo counts only with the whole campaign */
+    linksWithout(): number {
+      return !this.results ? 0 : this.results.links.filter((l) => this.campaignOnly(l)).length;
+    },
     /** links with a link ID of their own, also before the campaign starts and has results */
     ownIdLinks(): number {
       return !this.results ? 0 : this.results.links.filter((l) => (l.results
@@ -821,6 +867,11 @@ export default defineComponent({
       return best.visits > 0
         && (best.conversions !== weakest.conversions || best.visits !== weakest.visits);
     },
+    /** the graph draws the first spellings only, the numbers count all of them */
+    spellingsBeyondGraph(): string {
+      const all = this.results ? this.results.campaign.spellings.length + 1 : 0;
+      return all > GRAPH_LINES ? this.tr('GraphSpellingsShown', `${GRAPH_LINES}`, `${all}`) : '';
+    },
     /** Matomo's own evolution graph of the campaign row (report: evolutionApiMethod) */
     chartParams(): Record<string, string | number> | null {
       if (!this.results || this.results.series.length === 0) {
@@ -830,7 +881,7 @@ export default defineComponent({
         module: 'CoreHome',
         action: 'getRowEvolutionGraph',
         apiMethod: this.evolutionApiMethod,
-        label: this.results.campaign.campaign,
+        label: graphLabel(this.results.campaign.campaign, this.results.campaign.spellings),
         idSite: this.idSite,
         period: 'day',
         date: this.results.window.to,
@@ -853,6 +904,8 @@ export default defineComponent({
     },
     statusKey,
     startUrl,
+    countsAlso,
+    qualityUrl,
     copyLink(link: Link) {
       const url = link.platform && link.platform.shortUrl ? link.platform.shortUrl : link.url;
       copyText(url).then(() => {
@@ -998,6 +1051,14 @@ export default defineComponent({
     ownNumbers(item: CampaignResults['links'][number]): boolean {
       return !!item.results && item.results.basis === 'link_id' && item.results.sharedWith <= 1;
     },
+    /**
+     * No visit yet, for a link without a last day: sure only for a link counted on its own, or
+     * when nothing at all was counted. A segment takes visits out of the numbers, not of the days.
+     */
+    neverVisited(item: CampaignResults['links'][number]): boolean {
+      return !item.results || this.ownNumbers(item)
+        || (!item.results.visits && `${MatomoUrl.parsed.value.segment || ''}` === '');
+    },
     pageUrl(campaign: string): string {
       return campaignPageUrl(campaign);
     },
@@ -1016,8 +1077,8 @@ export default defineComponent({
     },
     /** a Matomo report page with the campaign as segment (with the campaign referrer type) */
     analyseUrl(category: string, subcategory: string): string {
-      const value = this.results ? this.results.campaign.campaign : '';
-      const segment = `referrerType==campaign;referrerName==${encodeURIComponent(value)}`;
+      const c = this.results ? this.results.campaign : null;
+      const segment = campaignSegment(c ? c.campaign : '', c ? c.spellings : []);
       const url = MatomoUrl.parsed.value;
       const base = `idSite=${this.idSite}&period=${encodeURIComponent(`${url.period || 'day'}`)}`
         + `&date=${encodeURIComponent(`${url.date || 'today'}`)}`;

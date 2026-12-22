@@ -4,20 +4,21 @@
   @link    https://matomo.org
   @license https://www.gnu.org/licenses/gpl-3.0.html GPL v3 or later
 
-  Campaigns > Data quality: spelling variants Matomo counts apart and campaign values without a
-  saved link, for the selected period (FeinwerkCampaignManager.getQualityIssues).
+  Campaigns > Data quality: spelling variants Matomo counts apart, the ones someone counts together,
+  and campaign values without a saved link, for the selected period
+  (FeinwerkCampaignManager.getQualityIssues).
 -->
 <template>
   <div class="fwcmp-quality">
     <div class="fwcmp-hint fwcmp-quality__scope">{{ scopeText }}</div>
     <div v-if="segmentWaits" class="fwcmp-hint">{{ tr('SegmentNotProcessed') }}</div>
-    <ActivityIndicator :loading="loading" />
+    <ActivityIndicator :loading="loading && !busy" />
     <Alert v-if="error" severity="danger">
       {{ error }}
       <button
         type="button"
         class="btn btn-outline fwcmp-retry"
-        @click="load"
+        @click="load()"
       >{{ tr('Retry') }}</button>
     </Alert>
 
@@ -36,7 +37,7 @@
         <div class="fwcmp-quality__tile">
           <dt>{{ tr('VariantsTitle') }}</dt>
           <dd class="fwcmp-quality__big">{{ number(issues.counts.variants) }}</dd>
-          <dd>{{ tr('CountedApart') }}</dd>
+          <dd v-if="issues.counts.variants > 0">{{ tr('CountedApart') }}</dd>
         </div>
       </dl>
 
@@ -47,100 +48,194 @@
           {{ tr('QualityNothingCounted') }}
         </div>
       </template>
-      <template v-else>
-        <section class="fwcmp-phase" :aria-label="tr('VariantsTitle')">
-          <h3 class="fwcmp-step__title">
-            {{ tr('VariantsTitle') }} ({{ issues.counts.variants }})
-          </h3>
-          <div class="fwcmp-hint fwcmp-quality__intro">{{ tr('VariantsIntro') }}</div>
-          <!-- at the moment of need, once and dismissible: promotion, so admins only -->
-          <div
-            v-if="issues.variants.length && promoteUrl && !hintHidden"
-            class="fwcmp-notice fwcmp-quality__hint"
-          >
-            {{ tr('HintQualityConvention') }}
-            <a :href="promoteUrl">{{ tr('BenefitsOpen') }}</a>
-            <button
-              type="button"
-              class="fwcmp-linkbutton"
-              @click="hideHint"
-            >{{ tr('HintDismiss') }}</button>
-          </div>
-          <div v-if="!issues.variants.length" class="fwcmp-quality__none">
-            {{ tr('VariantsNone') }}
-          </div>
-          <ul v-else class="fwcmp-cards">
-            <li v-for="group in issues.variants" :key="group.suggested" class="fwcmp-card">
-              <ul class="fwcmp-variants">
-                <li
-                  v-for="v in group.values"
-                  :key="v.value"
-                  :class="{ 'is-suggested': v.value === group.suggested }"
-                >
-                  <code class="fwcmp-variants__value">{{ v.value }}</code>
-                  <span
-                    v-if="v.value === group.suggested && !group.maybeDistinct"
-                    class="fwcmp-badge fwcmp-badge--live"
-                  >{{ tr('Recommended') }}</span>
-                  <span class="fwcmp-variants__numbers">
-                    {{ countText(v.visits, 'OneVisit', 'VisitsCount') }}<template
-                      v-if="v.savedLinks > 0"
-                    >, <a :href="listUrl(v.value)">{{ linksText(v.savedLinks) }}</a></template>
-                  </span>
-                </li>
-              </ul>
-              <!-- why this spelling -->
-              <div class="fwcmp-hint fwcmp-variants__why">{{ whyRecommended(group) }}</div>
-              <div class="fwcmp-card__actions">
-                <button
-                  type="button"
-                  class="fwcmp-action"
-                  :aria-label="tr('NewLinkFor', group.suggested)"
-                  @click="openBuilder(group.suggested)"
-                >{{ tr('NewLink') }}</button>
-              </div>
-            </li>
-          </ul>
-        </section>
+      <section v-else class="fwcmp-phase" :aria-label="tr('VariantsTitle')">
+        <h3 class="fwcmp-step__title">
+          {{ tr('VariantsTitle') }} ({{ issues.counts.variants }})
+        </h3>
+        <div class="fwcmp-hint fwcmp-quality__intro">
+          {{ tr('VariantsIntro') }} {{ canWrite ? tr('VariantsIntroWrite') : '' }}
+        </div>
+        <!-- at the moment of need, once and dismissible: promotion, so admins only -->
+        <div
+          v-if="issues.variants.length && promoteUrl && !hintHidden"
+          class="fwcmp-notice fwcmp-quality__hint"
+        >
+          {{ tr('HintQualityConvention') }}
+          <a :href="promoteUrl">{{ tr('BenefitsOpen') }}</a>
+          <button
+            type="button"
+            class="fwcmp-linkbutton"
+            @click="hideHint"
+          >{{ tr('HintDismiss') }}</button>
+        </div>
+        <div v-if="!issues.variants.length" class="fwcmp-quality__none">
+          {{ tr('VariantsNone') }}
+        </div>
+        <ul v-if="variantItems.length" class="fwcmp-cards">
+          <template v-for="{ key, group } in variantItems" :key="key">
+          <UndoNote
+            v-if="!group"
+            :text="notice ? notice.text : ''"
+            :undo-label="tr('Undo')"
+            :busy="busy !== ''"
+            :saving="busy === 'notice'"
+            :failed="failedAt('notice')"
+            @undo="undoLast"
+          />
+          <li v-else class="fwcmp-card">
+            <ul class="fwcmp-variants">
+              <li
+                v-for="v in group.values"
+                :key="v.value"
+                :class="{ 'is-suggested': v.value === group.suggested }"
+              >
+                <code class="fwcmp-variants__value">{{ v.value }}</code>
+                <span
+                  v-if="v.value === group.suggested && !group.maybeDistinct"
+                  class="fwcmp-badge fwcmp-badge--live"
+                >{{ tr('Recommended') }}</span>
+                <span v-if="v.archived" class="fwcmp-badge">
+                  {{ tr('CampaignPhase_archived') }}
+                </span>
+                <span class="fwcmp-variants__numbers">
+                  {{ countText(v.visits, 'OneVisit', 'VisitsCount') }}<template
+                    v-if="v.savedLinks > 0"
+                  >, <a :href="listUrl(v.value)">{{ linksText(v.savedLinks) }}</a></template>
+                </span>
+              </li>
+            </ul>
+            <!-- why this spelling -->
+            <div class="fwcmp-hint fwcmp-variants__why">
+              {{ whyRecommended(group) }}
+              {{ group.maybeDistinct && canWrite && furtherOf(group).length > 0
+                ? tr('TogetherUnder', group.suggested) : '' }}
+            </div>
+            <div class="fwcmp-card__actions">
+              <button
+                v-if="canWrite && furtherOf(group).length > 0"
+                type="button"
+                class="fwcmp-action"
+                :aria-disabled="busy ? 'true' : 'false'"
+                :aria-label="tr('CountTogetherOf', group.suggested)"
+                @click="countTogether(group)"
+              >{{ tr('CountTogether') }}</button>
+              <button
+                type="button"
+                class="fwcmp-action"
+                :aria-label="tr('NewLinkFor', group.suggested)"
+                @click="openBuilder(group.suggested)"
+              >{{ tr('NewLink') }}</button>
+            </div>
+            <ActivityIndicator :loading="busy === key" />
+            <div
+              v-if="failedAt(key)"
+              class="fwcmp-msg fwcmp-msg--error"
+              role="alert"
+            >{{ failedAt(key) }}</div>
+          </li>
+          </template>
+        </ul>
+      </section>
 
-        <section class="fwcmp-phase" :aria-label="tr('UnexplainedTitle')">
-          <h3 class="fwcmp-step__title">
-            {{ tr('UnexplainedTitle') }} ({{ issues.counts.unexplainedApart }})
-          </h3>
-          <div class="fwcmp-hint fwcmp-quality__intro">{{ tr('UnexplainedIntro') }}</div>
-          <div v-if="!unexplainedRows.length" class="fwcmp-quality__none">
-            {{ tr('UnexplainedNone') }}
-          </div>
-          <!-- values of a variant group stand in their group above, not again here -->
-          <ul v-else class="fwcmp-cards">
-            <li v-for="row in unexplainedRows" :key="row.value" class="fwcmp-card">
-              <div class="fwcmp-card__head">
-                <code class="fwcmp-variants__value">{{ row.value }}</code>
-              </div>
-              <div class="fwcmp-card__meta">
-                {{ countText(row.visits, 'OneVisit', 'VisitsCount') }},
-                {{ countText(row.conversions, 'OneConversion', 'ConversionsCount') }}
-              </div>
-              <div class="fwcmp-card__actions">
+      <!-- what someone counts together: every spelling with its own numbers, and the way back -->
+      <section
+        v-if="togetherItems.length"
+        class="fwcmp-phase fwcmp-together"
+        :aria-label="tr('TogetherTitle')"
+      >
+        <h3 class="fwcmp-step__title">
+          {{ tr('TogetherTitle') }} ({{ issues.counts.together }})
+        </h3>
+        <div class="fwcmp-hint fwcmp-quality__intro">{{ tr('TogetherIntro') }}</div>
+        <ul class="fwcmp-cards">
+          <template v-for="{ key, group } in togetherItems" :key="key">
+          <UndoNote
+            v-if="!group"
+            :text="notice ? notice.text : ''"
+            :undo-label="tr('Undo')"
+            :busy="busy !== ''"
+            :saving="busy === 'notice'"
+            :failed="failedAt('notice')"
+            @undo="undoLast"
+          />
+          <li v-else class="fwcmp-card">
+            <div class="fwcmp-card__head">
+              <h4 class="fwcmp-card__name">
+                <a :href="campaignPageUrl(group.campaign)">{{ group.campaign }}</a>
+              </h4>
+              <span class="fwcmp-variants__numbers">
+                {{ countText(group.visits, 'OneVisit', 'VisitsCount') }}
+              </span>
+            </div>
+            <ul class="fwcmp-variants">
+              <li v-for="(v, i) in group.values" :key="v.value">
+                <code class="fwcmp-variants__value">{{ v.value }}</code>
+                <span class="fwcmp-variants__numbers">
+                  {{ countText(v.visits, 'OneVisit', 'VisitsCount') }}<template
+                    v-if="v.savedLinks > 0"
+                  >, <a :href="listUrl(v.value)">{{ linksText(v.savedLinks) }}</a></template>
+                </span>
                 <button
+                  v-if="canWrite && i > 0"
                   type="button"
-                  class="fwcmp-action"
-                  :aria-label="tr('NewLinkFor', row.value)"
-                  @click="openBuilder(row.value)"
-                >{{ tr('NewLink') }}</button>
-                <a
-                  class="fwcmp-action"
-                  :href="analyseUrl(row.value)"
-                  :aria-label="tr('AnalyseInMatomoOf', row.value)"
-                >{{ tr('AnalyseInMatomo') }}</a>
-              </div>
-            </li>
-          </ul>
-          <div v-if="hiddenUnexplained > 0" class="fwcmp-hint">
-            {{ tr('UnexplainedMore', `${hiddenUnexplained}`, number(hiddenVisits)) }}
-          </div>
-        </section>
-      </template>
+                  class="fwcmp-linkbutton"
+                  :aria-disabled="busy ? 'true' : 'false'"
+                  :aria-label="tr('CountSeparatelyOf', v.value)"
+                  @click="countSeparately(group.campaign, v.value)"
+                >{{ tr('CountSeparately') }}</button>
+              </li>
+            </ul>
+            <ActivityIndicator :loading="busy === key" />
+            <div
+              v-if="failedAt(key)"
+              class="fwcmp-msg fwcmp-msg--error"
+              role="alert"
+            >{{ failedAt(key) }}</div>
+          </li>
+          </template>
+        </ul>
+      </section>
+
+      <section v-if="!nothingCounted" class="fwcmp-phase" :aria-label="tr('UnexplainedTitle')">
+        <h3 class="fwcmp-step__title">
+          {{ tr('UnexplainedTitle') }} ({{ issues.counts.unexplainedApart }})
+        </h3>
+        <div class="fwcmp-hint fwcmp-quality__intro">{{ tr('UnexplainedIntro') }}</div>
+        <div v-if="!unexplainedRows.length" class="fwcmp-quality__none">
+          {{ tr('UnexplainedNone') }}
+        </div>
+        <!-- values of a variant group stand in their group above, not again here -->
+        <ul v-else class="fwcmp-cards">
+          <li v-for="row in unexplainedRows" :key="row.value" class="fwcmp-card">
+            <div class="fwcmp-card__head">
+              <code class="fwcmp-variants__value">{{ row.value }}</code>
+            </div>
+            <div class="fwcmp-card__meta">
+              {{ countText(row.visits, 'OneVisit', 'VisitsCount') }},
+              {{ countText(row.conversions, 'OneConversion', 'ConversionsCount') }}
+            </div>
+            <div v-if="row.spellings.length" class="fwcmp-card__meta fwcmp-spellings">
+              {{ countsAlso(row.spellings, tr) }}
+            </div>
+            <div class="fwcmp-card__actions">
+              <button
+                type="button"
+                class="fwcmp-action"
+                :aria-label="tr('NewLinkFor', row.value)"
+                @click="openBuilder(row.value)"
+              >{{ tr('NewLink') }}</button>
+              <a
+                class="fwcmp-action"
+                :href="analyseUrl(row.value, row.spellings)"
+                :aria-label="tr('AnalyseInMatomoOf', row.value)"
+              >{{ tr('AnalyseInMatomo') }}</a>
+            </div>
+          </li>
+        </ul>
+        <div v-if="hiddenUnexplained > 0" class="fwcmp-hint">
+          {{ tr('UnexplainedMore', `${hiddenUnexplained}`, number(hiddenVisits)) }}
+        </div>
+      </section>
     </template>
 
     <FeedbackBar
@@ -166,11 +261,21 @@ import {
   MatomoUrl,
   translate,
 } from 'CoreHome';
-import { fetchConnectionStatus, fetchQualityIssues, QualityIssues } from './api';
+import {
+  addCampaignSpellings,
+  fetchConnectionStatus,
+  fetchQualityIssues,
+  QualityIssues,
+  removeCampaignSpelling,
+} from './api';
+import { campaignPageUrl } from './campaignPage';
 import FeedbackBar, { FeedbackSettings } from './FeedbackBar.vue';
 import PromoLine, { PromoVariables } from './PromoLine.vue';
 import plainText from './plainText';
+import { PATIENCE_WRITING, within } from './platformLink';
 import scopeText from './scope';
+import { campaignSegment, countsAlso, reported } from './spellings';
+import UndoNote from './UndoNote.vue';
 
 const PREFIX = 'FeinwerkCampaignManager_';
 const CATEGORY = 'FeinwerkCampaignManager_Campaigns';
@@ -179,10 +284,36 @@ function lang(): string | undefined {
   return document.documentElement.lang || undefined;
 }
 
+type Variant = QualityIssues['variants'][number];
+type Together = QualityIssues['together'][number];
+type Section = 'variants' | 'together';
+
+interface Change {
+  campaign: string;
+  spellings: string[];
+  /** count them together, or separately */
+  together: boolean;
+  /** separately: campaigns whose spellings came along with them, to give these back */
+  brought: { campaign: string; spellings: string[] }[];
+}
+
+/** the page's latest question for findings: an older answer changes nothing */
+let loads = 0;
+let notices = 0;
+
 interface State {
   issues: QualityIssues | null;
+  /** the findings were read after the last change */
+  fresh: boolean;
   loading: boolean;
   error: string;
+  /** the card or note ("notice") whose change is on its way, until the page has read the findings
+   * again: no second one meanwhile */
+  busy: string;
+  /** the last change, with what undoes it, in the place of the card it changed */
+  notice: { text: string; key: string; section: Section; at: number; undo: Change } | null;
+  /** a change that failed, at the card with this key ("notice": the way back failed) */
+  failed: { key: string; text: string } | null;
   /** where "What does the connection add?" leads: the admin page or the platform's page */
   promoteUrl: string;
   hintHidden: boolean;
@@ -215,12 +346,17 @@ export default defineComponent({
     Alert,
     FeedbackBar,
     PromoLine,
+    UndoNote,
   },
   data(): State {
     return {
       issues: null,
+      fresh: false,
       loading: false,
       error: '',
+      busy: '',
+      notice: null,
+      failed: null,
       promoteUrl: '',
       hintHidden: hintDismissed(),
     };
@@ -249,6 +385,7 @@ export default defineComponent({
     /** no campaign visit in the period and no finding (saved links form variants without visits) */
     nothingCounted(): boolean {
       return !!this.issues && this.issues.counts.campaignVisits === 0
+        && !(this.notice && this.notice.section === 'variants')
         && this.issues.variants.length === 0 && this.unexplainedRows.length === 0;
     },
     /** a segment is chosen that Matomo only processes in its archiving run */
@@ -279,6 +416,16 @@ export default defineComponent({
     unexplainedRows(): QualityIssues['unexplained'] {
       return this.issues ? this.issues.unexplained.filter((r) => !this.inGroups[r.value]) : [];
     },
+    variantItems(): { key: string; group: Variant | null }[] {
+      return this.withNotice('variants', (this.issues ? this.issues.variants : []).map(
+        (group) => ({ key: `variants:${group.suggested}`, group }),
+      ));
+    },
+    togetherItems(): { key: string; group: Together | null }[] {
+      return this.withNotice('together', (this.issues ? this.issues.together : []).map(
+        (group) => ({ key: `together:${group.campaign}`, group }),
+      ));
+    },
     inGroups(): Record<string, boolean> {
       const out: Record<string, boolean> = {};
       (this.issues ? this.issues.variants : []).forEach((g) => g.values.forEach((v) => {
@@ -300,16 +447,124 @@ export default defineComponent({
     },
   },
   methods: {
-    /** the rule of getQualityIssues: most saved links, then most visits */
+    countsAlso,
+    campaignPageUrl,
+    /** the rule of getQualityIssues: the planned campaign, else most saved links, then visits */
     whyRecommended(group: QualityIssues['variants'][number]): string {
       // every value with its own saved links: maybe distinct campaigns, none recommended
       if (group.maybeDistinct) {
         return this.tr('VariantsMaybeDistinct');
       }
-      const best = group.values.find((v) => v.value === group.suggested);
-      return best && best.savedLinks > 0
-        ? this.tr('RecommendedWhyLinks')
-        : this.tr('RecommendedWhyVisits');
+      return this.tr({
+        campaign: 'RecommendedWhyCampaign',
+        together: 'RecommendedWhyTogether',
+        links: 'RecommendedWhyLinks',
+        visits: 'RecommendedWhyVisits',
+      }[group.reason]);
+    },
+    /** what can count with the suggested spelling: an archived campaign stays one of its own */
+    furtherOf(group: QualityIssues['variants'][number]): string[] {
+      return group.values.filter((v) => !v.archived && v.value !== group.suggested)
+        .map((v) => v.value);
+    },
+    /** a list's cards, with the note about the last change where the changed one stood */
+    withNotice<T extends { key: string; group: unknown }>(
+      section: Section,
+      items: T[],
+    ): (T | { key: string; group: null })[] {
+      const { notice } = this;
+      if (!notice || notice.section !== section) {
+        return items;
+      }
+      const out: (T | { key: string; group: null })[] = [...items];
+      out.splice(notice.at, 0, { key: notice.key, group: null });
+      return out;
+    },
+    failedAt(key: string): string {
+      return this.failed && this.failed.key === key ? this.failed.text : '';
+    },
+    countTogether(group: Variant) {
+      this.change({
+        campaign: group.suggested, spellings: this.furtherOf(group), together: true, brought: [],
+      }, `variants:${group.suggested}`, 'variants');
+    },
+    countSeparately(campaign: string, spelling: string) {
+      this.change({
+        campaign, spellings: [spelling], together: false, brought: [],
+      }, `together:${campaign}`, 'together');
+    },
+    undoLast() {
+      if (this.notice) {
+        this.change(this.notice.undo, 'notice', this.notice.section);
+      }
+    },
+    /** counts the spellings together or separately, one call after the other */
+    write(c: Change): Promise<unknown> {
+      const calls: (() => Promise<unknown>)[] = [];
+      if (c.together) {
+        calls.push(() => addCampaignSpellings(this.idSite, c.campaign, c.spellings));
+      } else {
+        // a way back that stopped half way goes on with what still counts together
+        // (only a list read after the last change can tell)
+        const group = (this.issues ? this.issues.together : [])
+          .find((g) => reported(g.campaign) === reported(c.campaign));
+        const left = (group ? group.values : []).map((v) => reported(v.value));
+        c.brought.reduce((all, b) => all.concat(b.spellings), [...c.spellings])
+          .filter((v) => !this.fresh || left.includes(reported(v)))
+          .forEach((v) => {
+            calls.push(() => removeCampaignSpelling(this.idSite, c.campaign, v));
+          });
+        c.brought.forEach((b) => {
+          calls.push(() => addCampaignSpellings(this.idSite, b.campaign, b.spellings));
+        });
+      }
+      return calls.reduce<Promise<unknown>>(
+        (before, call) => before.then(() => within(call())),
+        Promise.resolve(),
+      );
+    },
+    /** makes the change, reads the findings again and says so where the changed card stood */
+    change(c: Change, key: string, section: Section) {
+      if (this.busy) {
+        return;
+      }
+      this.busy = key;
+      this.failed = null;
+      const items = section === 'variants' ? this.variantItems : this.togetherItems;
+      const noteAt = items.findIndex((item) => !item.group);
+      const cardAt = key === 'notice' ? noteAt : items.findIndex((item) => item.key === key);
+      // the note about the change before goes
+      const at = Math.max(0, noteAt >= 0 && noteAt < cardAt ? cardAt - 1 : cardAt);
+      // spellings an added value has already come along with it: the way back gives them back
+      const brought = (this.issues && c.together ? this.issues.together : [])
+        .filter((g) => c.spellings.includes(g.campaign))
+        .map((g) => ({ campaign: g.campaign, spellings: g.values.slice(1).map((v) => v.value) }));
+      const written = this.write(c);
+      this.fresh = false;
+      written.then(() => '', (e: Error) => {
+        const said = e && e.message ? plainText(e.message) : '';
+        return said === '' || said.startsWith('no_answer') ? this.tr('SpellingsFailed') : said;
+      }).then((failure) => this.load(PATIENCE_WRITING).then(() => {
+        this.busy = '';
+        if (failure) {
+          this.failed = { key, text: failure };
+          return;
+        }
+        notices += 1;
+        this.notice = {
+          text: this.changed(c),
+          key: `notice:${notices}`,
+          section,
+          at,
+          undo: { ...c, together: !c.together, brought },
+        };
+      }));
+    },
+    changed(c: Change): string {
+      if (c.together) {
+        return this.tr('TogetherDone', c.campaign);
+      }
+      return this.tr(c.spellings.length === 1 ? 'SeparatelyDone' : 'SeparatelyDoneMany', c.spellings[0]);
     },
     hideHint() {
       this.hintHidden = true;
@@ -322,15 +577,27 @@ export default defineComponent({
     tr(key: string, ...args: string[]): string {
       return translate(PREFIX + key, ...args);
     },
-    load() {
+    /** @param limit give up after this many milliseconds (0: never) */
+    load(limit = 0): Promise<void> {
+      loads += 1;
+      const current = loads;
       this.loading = true;
       this.error = '';
-      fetchQualityIssues(this.idSite, this.period, this.date, this.segment).then((issues) => {
-        this.issues = issues;
+      const call = fetchQualityIssues(this.idSite, this.period, this.date, this.segment);
+      return (limit > 0 ? within(call, limit) : call).then((issues) => {
+        if (current === loads) {
+          this.issues = issues;
+          this.fresh = true;
+        }
       }).catch((e: Error) => {
-        this.error = e && e.message ? plainText(e.message) : this.tr('LoadFailed');
+        if (current === loads) {
+          const said = e && e.message ? plainText(e.message) : '';
+          this.error = said === '' || said.startsWith('no_answer') ? this.tr('LoadFailed') : said;
+        }
       }).finally(() => {
-        this.loading = false;
+        if (current === loads) {
+          this.loading = false;
+        }
       });
     },
     number(value: number): string {
@@ -352,9 +619,8 @@ export default defineComponent({
       })}`;
     },
     /** Matomo's visitor log with the campaign value as segment (works without segment archiving) */
-    analyseUrl(value: string): string {
-      // with the campaign referrer type: a website or search engine could carry the same name
-      const segment = `referrerType==campaign;referrerName==${encodeURIComponent(value)}`;
+    analyseUrl(value: string, spellings: string[]): string {
+      const segment = campaignSegment(value, spellings);
       const base = `idSite=${this.idSite}&period=${encodeURIComponent(this.period)}`
         + `&date=${encodeURIComponent(this.date)}`;
       return `?module=CoreHome&action=index&${base}#?${base}`

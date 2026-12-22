@@ -11,3 +11,4 @@ export { default as CampaignOverview } from './CampaignOverview.vue';
 export { default as DataQuality } from './DataQuality.vue';
 export { default as PlatformConnection } from './PlatformConnection.vue';
 export { default as PlatformStatus } from './PlatformStatus.vue';
+export { default as FeedbackBar } from './FeedbackBar.vue';

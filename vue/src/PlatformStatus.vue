@@ -5,9 +5,9 @@
   @license https://www.gnu.org/licenses/gpl-3.0.html GPL v3 or later
 
   The small connection status above each Campaigns page:
-  connected, "In Feinwerk Campaigns öffnen" for everyone; not connected, the status and
-  "Verbinden" for super users only (others see nothing), except on the link builder, which offers
-  it under the link type (hide-connect);
+  connected, "In Feinwerk Campaigns öffnen" for everyone; not connected, what to connect for (with
+  promotions off only the status and "Verbinden") for super users only (others see nothing), except
+  on the link builder, which offers it under the link type (hide-connect);
   platform = 0 or a failed read: nothing. Reads FeinwerkCampaignManager.getConnectionStatus,
   which makes no outbound call while not connected.
 -->
@@ -29,6 +29,11 @@
         {{ tr(canReconnect(status.reason) ? 'PlatformReconnect' : 'PlatformDetails') }}
       </a>
     </template>
+    <!-- the line says what the connection is for: promotion, so only where status.promote -->
+    <a
+      v-else-if="status.mode === 'standalone' && status.promote"
+      :href="status.connectUrl || undefined"
+    >{{ tr('PlatformConnectBenefit') }}</a>
     <template v-else-if="status.mode === 'standalone'">
       <span>{{ tr('PlatformNotConnected') }}</span>
       <a :href="status.connectUrl || undefined">{{ tr('PlatformConnect') }}</a>

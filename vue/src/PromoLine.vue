@@ -13,8 +13,10 @@
   stylesheets/feinwerklogo.css, only the round mark on a narrow line (promo.css, promo.js).
   A link with a short form holds
   .fwpromo-line__link-full and .fwpromo-line__link-short, its title is the full text (plus the
-  note). The kit's campaigns funnel is left out here: inside Campaign Manager the
-  campaigns tip stays the platform line.
+  note). A tip on a paid plugin starts with its free trial where this Matomo can start one; with
+  a link to the store (administrators of a website) it says that the super user can. The kit's
+  campaigns funnel is left out here: inside Campaign Manager the campaigns tip stays the
+  platform line.
 -->
 <template>
   <div
@@ -28,8 +30,10 @@
     <FeinwerkLogo />
     <span
       class="fwpromo-line__text"
-      :title="promo.text"
-    >{{ promo.text }}</span>
+      :title="trial ? `${trial}${trialPrice}. ${promo.text}` : promo.text"
+    ><template v-if="trial"><b>{{ trial }}</b><small
+      class="fwpromo-line__trial-price"
+    >{{ trialPrice }}</small>{{ '. ' }}</template>{{ promo.text }}</span>
     <a
       class="fwpromo-line__link"
       :href="promo.url"
@@ -52,6 +56,7 @@
 
 <script lang="ts">
 import { defineComponent, PropType } from 'vue';
+import { translate } from 'CoreHome';
 import FeinwerkLogo from './FeinwerkLogo.vue';
 
 export interface PromoVariables {
@@ -70,6 +75,10 @@ export interface PromoVariables {
   external?: boolean;
   /** the connector message for an admin: who can install it (the link's title) */
   note?: string;
+  /** the days of the paid plugin's free trial, '' where this Matomo cannot start one */
+  trialDays?: string;
+  /** its price, shown small beside the trial; '' without a trial */
+  price?: string;
 }
 
 export default defineComponent({
@@ -82,6 +91,17 @@ export default defineComponent({
     dismissLabel: { type: String, required: true },
   },
   computed: {
+    /** the free trial without its full stop: the price follows, then the tip's own sentence */
+    trial(): string {
+      if (!this.promo || !this.promo.trialDays) {
+        return '';
+      }
+      const key = this.promo.external === false ? 'PremiumTrial' : 'PremiumTrialAdmin';
+      return translate(`FeinwerkCampaignManager_${key}`, this.promo.trialDays).replace(/\.+$/, '');
+    },
+    trialPrice(): string {
+      return this.promo && this.promo.price ? ` (${this.promo.price})` : '';
+    },
     /** the admin note; with a short form the full link text first (kit _promo.twig, v6) */
     linkTitle(): string {
       if (!this.promo) {

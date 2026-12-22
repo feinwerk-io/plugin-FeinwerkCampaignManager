@@ -10,4 +10,5 @@
      segment-reports="{{ segmentReports ? 'true' : 'false' }}"
      mcr-active="{{ mcrActive ? 'true' : 'false' }}"
      {% if feedback %}feedback="{{ feedback|json_encode|e('html_attr') }}"{% endif %}
+     {% if adPromo %}ad-promo="{{ adPromo|json_encode|e('html_attr') }}"{% endif %}
      {% if promo %}promo="{{ promo|json_encode|e('html_attr') }}"{% endif %}></div>

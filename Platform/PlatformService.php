@@ -395,6 +395,8 @@ class PlatformService
 
     /** seconds the overview keeps a website's workspace campaigns */
     public const WORKSPACE_CAMPAIGNS_TTL = 300;
+    /** seconds the last answer stays for readers that never ask the platform (lastCampaignsForSite) */
+    public const LAST_CAMPAIGNS_TTL = 604800;
 
     /**
      * The workspace campaigns of the website this Matomo site belongs to, for the overview (cards and table):
@@ -408,17 +410,64 @@ class PlatformService
     public function campaignsForSite(int $idSite, array $siteUrls, string $lang): array
     {
         $website = $this->website($idSite, $siteUrls, $lang);
-        if ($website === null) {
-            return [];
-        }
         $connection = $this->working();
-        return $this->cached(
+        $rows = $website === null ? [] : $this->cached(
             $connection,
             'wscampaigns_' . $website['id'],
             self::WORKSPACE_CAMPAIGNS_TTL,
             // the same pages as the campaign picker: up to 500 campaigns, not only the first 100
             fn() => $this->campaignsOfWebsite($lang, '', $website['id'], self::CAMPAIGN_PAGES * 100)
         );
+        $this->keepLast($connection, $idSite, $rows);
+        return $rows;
+    }
+
+    /**
+     * The campaigns campaignsForSite() answered last for this site (at most LAST_CAMPAIGNS_TTL old), without any call to
+     * the platform; [] when none are kept.
+     *
+     * @return list<array<string, mixed>> rows of GET /campaigns
+     * @throws PlatformError when the connection does not work
+     */
+    public function lastCampaignsForSite(int $idSite): array
+    {
+        $kept = Cache::getLazyCache()->fetch(self::lastKey($this->working(), $idSite));
+        return is_array($kept) ? (array) ($kept['rows'] ?? []) : [];
+    }
+
+    /**
+     * Written when the campaigns changed or once a day, not on every page view.
+     *
+     * @param list<array<string, mixed>> $rows
+     */
+    private function keepLast(ConnectionState $connection, int $idSite, array $rows): void
+    {
+        $cache = Cache::getLazyCache();
+        $key = self::lastKey($connection, $idSite);
+        $now = ['day' => gmdate('Y-m-d'), 'rows' => $rows];
+        if ($cache->fetch($key) !== $now) {
+            $cache->save($key, $now, self::LAST_CAMPAIGNS_TTL);
+        }
+    }
+
+    /**
+     * Adds a campaign created just now to the ones kept for the site: what asks for the last known campaigns before a
+     * page reads the workspace again knows it too.
+     *
+     * @param array<string, mixed> $campaign a row of GET /campaigns
+     */
+    public function keepCreated(int $idSite, array $campaign): void
+    {
+        $rows = array_filter(
+            $this->lastCampaignsForSite($idSite),
+            static fn($row): bool => !is_array($row) || ($row['id'] ?? null) !== ($campaign['id'] ?? '')
+        );
+        $this->keepLast($this->working(), $idSite, array_merge([$campaign], array_values($rows)));
+    }
+
+    private static function lastKey(ConnectionState $connection, int $idSite): string
+    {
+        return 'FeinwerkCampaignManager_wslast_' . $idSite . '_' . substr(sha1($connection->token), 0, 16);
     }
 
     /** pages of 100 the campaign picker reads at most */
@@ -599,6 +648,10 @@ class PlatformService
                 Cache::getLazyCache()->delete(self::statusKey($connection, $lang) . '_failed');
                 Cache::getLazyCache()->delete('FeinwerkCampaignManager_websites_' . $lang . $suffix);
                 Cache::getLazyCache()->delete('FeinwerkCampaignManager_convention_' . $lang . $suffix);
+            }
+            // kept for days, not minutes: the workspace's campaign names go with the connection
+            foreach ((new SitesModel())->getSitesId() as $idSite) {
+                Cache::getLazyCache()->delete(self::lastKey($connection, (int) $idSite));
             }
         } catch (\Throwable $e) {
             // the cache runs out on its own

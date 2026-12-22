@@ -9,7 +9,9 @@
 
 namespace Piwik\Plugins\FeinwerkCampaignManager\Model;
 
+use Piwik\NumberFormatter;
 use Piwik\Piwik;
+use Piwik\Plugins\FeinwerkCampaignManager\Campaign\KnownCampaigns;
 use Piwik\Plugins\FeinwerkCampaignManager\Link\CheckedLink;
 use Piwik\Plugins\FeinwerkCampaignManager\Link\TemplateError;
 
@@ -57,7 +59,7 @@ class Messages
             case 'host_not_in_site':
                 return Piwik::translate('FeinwerkCampaignManager_WarningHostNotInSite', [$d['host'] ?? '']);
             case 'near_duplicate':
-                return Piwik::translate('FeinwerkCampaignManager_WarningNearDuplicate', [$d['value'] ?? '', $d['known'] ?? '']);
+                return self::nearDuplicate((string) ($d['value'] ?? ''), (string) ($d['known'] ?? ''), (string) ($d['reason'] ?? ''), (int) ($d['visits'] ?? 0));
             case 'not_clean':
                 return Piwik::translate('FeinwerkCampaignManager_WarningNotClean', [$d['clean'] ?? '']);
             case 'id_in_use':
@@ -68,6 +70,21 @@ class Messages
                     : Piwik::translate('FeinwerkCampaignManager_WarningNotRead', [$label, $d['name'] ?? '']);
         }
         return $message['code'];
+    }
+
+    /** the known spelling and why it is the one to use */
+    private static function nearDuplicate(string $value, string $known, string $reason, int $visits): string
+    {
+        if ($reason === KnownCampaigns::TOGETHER) {
+            return Piwik::translate('FeinwerkCampaignManager_WarningCountedTogether', [$value, $known]);
+        }
+        if ($reason === KnownCampaigns::CAMPAIGN) {
+            return Piwik::translate('FeinwerkCampaignManager_WarningNearCampaign', [$value, $known]);
+        }
+        if ($reason === KnownCampaigns::VISITS && $visits > 1) {
+            return Piwik::translate('FeinwerkCampaignManager_WarningNearCounted', [$value, $known, NumberFormatter::getInstance()->format($visits)]);
+        }
+        return Piwik::translate('FeinwerkCampaignManager_WarningNearDuplicate', [$value, $known]);
     }
 
     /**
@@ -187,6 +204,52 @@ class Messages
     public function campaignRequired(): string
     {
         return Piwik::translate('FeinwerkCampaignManager_ApiErrorCampaignRequired');
+    }
+
+    public function required(string $param): string
+    {
+        return Piwik::translate('FeinwerkCampaignManager_ApiErrorRequired', [$param]);
+    }
+
+    public function tooMany(string $param, int $max): string
+    {
+        return Piwik::translate('FeinwerkCampaignManager_ApiErrorTooMany', [$param, (string) $max]);
+    }
+
+    /** a value that already counts with another campaign */
+    public function spellingCounted(string $param, string $spelling, string $campaign): string
+    {
+        return Piwik::translate('FeinwerkCampaignManager_ApiErrorSpellingCounted', [$param, self::shorten($spelling), self::shorten($campaign)]);
+    }
+
+    public function spellingIsCampaign(string $spelling): string
+    {
+        return Piwik::translate('FeinwerkCampaignManager_ApiErrorSpellingIsCampaign', [self::shorten($spelling)]);
+    }
+
+    public function spellingOwnCampaign(string $spelling): string
+    {
+        return Piwik::translate('FeinwerkCampaignManager_ApiErrorSpellingOwnCampaign', [self::shorten($spelling)]);
+    }
+
+    public function spellingsFull(int $idSite, int $max): string
+    {
+        return Piwik::translate('FeinwerkCampaignManager_ApiErrorSpellingsFull', [(string) $idSite, (string) $max]);
+    }
+
+    public function spellingsArchived(string $campaign): string
+    {
+        return Piwik::translate('FeinwerkCampaignManager_ApiErrorSpellingsArchived', [self::shorten($campaign)]);
+    }
+
+    public function noSpellings(string $campaign, int $idSite): string
+    {
+        return Piwik::translate('FeinwerkCampaignManager_ApiErrorNoSpellings', [self::shorten($campaign), (string) $idSite]);
+    }
+
+    public function spellingNotCounted(string $spelling, string $campaign): string
+    {
+        return Piwik::translate('FeinwerkCampaignManager_ApiErrorSpellingNotCounted', [self::shorten($spelling), self::shorten($campaign)]);
     }
 
     public function textTooLong(string $param, int $max): string

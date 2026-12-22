@@ -343,21 +343,27 @@
           input-id="fwcmp-campaign"
           hint-id="fwcmp-campaign-hint"
         />
-        <div v-else-if="chips('campaign').length" class="fwcmp-chips">
-          <span class="fwcmp-chips__label">{{ tr('AlreadyUsed') }}</span>
-          <button
-            v-for="value in chips('campaign')"
-            :key="value"
-            type="button"
-            class="fwcmp-chip"
-            :class="{ 'fwcmp-chip--counted': counted.includes(value) }"
-            :title="counted.includes(value) ? tr('SuggestionCounted') : ''"
-            @click="form.campaign = value"
-          >{{ value }}<span
-            v-if="counted.includes(value)"
-            class="fwcmp-sr-only"
-          > ({{ tr('SuggestionCounted') }})</span></button>
-        </div>
+        <template v-else>
+          <div
+            v-for="row in campaignChips"
+            :key="row.label"
+            class="fwcmp-chips"
+          >
+            <span class="fwcmp-chips__label">{{ row.label }}</span>
+            <button
+              v-for="value in row.values"
+              :key="value"
+              type="button"
+              class="fwcmp-chip"
+              :class="{ 'fwcmp-chip--counted': counted.includes(value) }"
+              :title="counted.includes(value) ? tr('SuggestionCounted') : ''"
+              @click="form.campaign = value"
+            >{{ value }}<span
+              v-if="counted.includes(value)"
+              class="fwcmp-sr-only"
+            > ({{ tr('SuggestionCounted') }})</span></button>
+          </div>
+        </template>
         <ul v-if="!fromWorkspace" id="fwcmp-campaign-msg" class="fwcmp-msgs">
           <li
             v-for="m in messagesFor('campaign')"
@@ -378,6 +384,7 @@
         v-if="platformLink"
         :store="platformLink"
         :app-url="(platform && platform.links.app) || ''"
+        :for-print="forPrint"
         input-id="fwcmp-campaign"
       />
       <!-- not connected: short link and QR code locked, with the neutral line; no benefit
@@ -396,12 +403,15 @@
             :label="tr('PlatformLinkType')"
           />
         </div>
+        <div v-if="platform.promote && forPrint" class="fwcmp-hint">
+          {{ tr('PlatformPrintBenefit') }}
+        </div>
         <!-- what the two locked types would give: promotion, so admins only -->
         <div v-if="platform.promote" class="fwcmp-notice fwcmp-benefits__card">
           <ul class="fwcmp-benefits__previews">
             <!-- no short domain named: the customer's own domain counts -->
             <li>{{ tr('BenefitShortPreview') }}</li>
-            <li>{{ tr('BenefitQrPreview') }}</li>
+            <li v-if="!forPrint">{{ tr('BenefitQrPreview') }}</li>
             <li class="fwcmp-benefits__trial">{{ tr('BenefitsTrial') }}</li>
           </ul>
           <button
@@ -783,6 +793,8 @@ interface State {
   parameterSets: ParameterSets;
   templates: Template[];
   suggestions: Record<string, string[]>;
+  /** campaigns with details, offered first */
+  planned: string[];
   /** campaign values only Matomo counted lately, offered after the saved ones */
   counted: string[];
   form: LinkForm;
@@ -869,6 +881,7 @@ export default defineComponent({
       },
       templates: [],
       suggestions: {},
+      planned: [],
       counted: [],
       form: emptyForm('utm'),
       savedForm: '',
@@ -1094,6 +1107,20 @@ export default defineComponent({
       }
       return this.result && this.result.url ? this.result.url : '';
     },
+    /** a channel people print links for: flyers and posters, or an event */
+    forPrint(): boolean {
+      return !!this.activeTemplate && ['print', 'event'].includes(this.activeTemplate.key);
+    },
+    /** the campaign suggestions in two rows, at most six together: campaigns with details first */
+    campaignChips(): { label: string; values: string[] }[] {
+      const all = this.matching('campaign', this.suggestions.campaign || []);
+      const planned = all.filter((v) => this.planned.includes(v)).slice(0, 4);
+      const used = all.filter((v) => !this.planned.includes(v)).slice(0, 6 - planned.length);
+      return [
+        { label: this.tr('YourCampaigns'), values: planned },
+        { label: this.tr('AlreadyUsed'), values: used },
+      ].filter((row) => row.values.length > 0);
+    },
     /** "since 12.11., first visit counted" for a live or ended link */
     liveSinceText(): string {
       if (!this.locked || !this.editingLiveSince || !this.editingLiveReason) {
@@ -1221,6 +1248,7 @@ export default defineComponent({
       ]).then(([sets, templates, suggestions, link]) => {
         this.parameterSets = sets;
         this.templates = templates;
+        this.planned = suggestions[0].filter((s) => s.source === 'campaign').map((s) => s.value);
         this.counted = suggestions[0].filter((s) => s.source === 'report').map((s) => s.value);
         this.suggestions = {
           campaign: suggestions[0].map((s) => s.value),
@@ -1339,18 +1367,17 @@ export default defineComponent({
     },
     /** values worth one click: the channel's sources first, then what the website uses */
     chips(field: FieldKey): string[] {
+      const sources = field === 'source' && this.activeTemplate
+        ? this.activeTemplate.sources : [];
+      // a channel shows every source it suggests, at most twelve
+      return this.matching(field, sources.concat(this.suggestions[field] || []))
+        .slice(0, Math.max(6, sources.length));
+    },
+    /** the values that hold what is typed, each once, without the typed one */
+    matching(field: FieldKey, values: string[]): string[] {
       const typed = this.form[field].trim().toLowerCase();
-      let values: string[] = [];
-      if (field === 'source' && this.activeTemplate) {
-        values = [...this.activeTemplate.sources];
-      }
-      values = values.concat(this.suggestions[field] || []);
-      const unique = values.filter((v, i) => values.indexOf(v) === i);
-      return unique.filter(
-        (v) => v.toLowerCase() !== typed && (typed === '' || v.toLowerCase().includes(typed)),
-        // a channel shows every source it suggests, at most twelve
-      ).slice(0, Math.max(6, field === 'source' && this.activeTemplate
-        ? this.activeTemplate.sources.length : 0));
+      return values.filter((v, i) => values.indexOf(v) === i
+        && v.toLowerCase() !== typed && (typed === '' || v.toLowerCase().includes(typed)));
     },
     isMcrNotice(m: CheckMessage): boolean {
       return m.code === 'not_read' && m.details.needs === 'MarketingCampaignsReporting';
@@ -1377,17 +1404,13 @@ export default defineComponent({
         }
       });
       this.result.warnings.forEach((m) => {
-        // no hyphen hint where the workspace's naming convention decides the spelling, nor for a
-        // campaign value Matomo already counts: changing it would split a running campaign
+        // no hyphen hint where the workspace's naming convention decides the spelling, nor for the
+        // campaign the overview handed over: changing it would split a running campaign
         const keepSpelling = m.code === 'not_clean'
-          && (this.fromWorkspace || this.countedCampaign(m.field, `${m.details.value || ''}`));
+          && (this.fromWorkspace || this.handedOver(m.field, `${m.details.value || ''}`));
         if (m.field === field && !this.isMcrNotice(m) && !keepSpelling) {
-          // the value the fix button sets: a known spelling, a counted spelling of the same
-          // campaign, or the value with hyphens
-          const counted = m.code === 'not_clean' && m.field === 'campaign'
-            ? this.countedSpelling(`${m.details.value || ''}`) : '';
-          const fix = [m.details.known, counted || undefined, m.details.clean]
-            .find((v) => typeof v === 'string');
+          // the value the fix button sets: a known spelling, or the value with hyphens
+          const fix = [m.details.known, m.details.clean].find((v) => typeof v === 'string');
           out.push({
             code: m.code,
             kind: 'warning',
@@ -1409,24 +1432,10 @@ export default defineComponent({
         }
       });
     },
-    /** a campaign value Matomo counted lately, or the one a campaign of the overview handed over */
-    countedCampaign(field: string, value: string): boolean {
-      if (field !== 'campaign' || value === '') {
-        return false;
-      }
-      const typed = value.toLowerCase();
-      const handedOver = `${MatomoUrl.hashParsed.value.campaign || ''}`.trim().toLowerCase();
-      return typed === handedOver || this.counted.some((v) => v.toLowerCase() === typed);
-    },
-    /**
-     * a campaign value Matomo counted lately that differs from the typed one only in case and
-     * separators: its spelling is the one to keep ('' when there is none)
-     */
-    countedSpelling(value: string): string {
-      const fold = (v: string) => v.toLowerCase().replace(/[\s\-_.+]+/gu, '');
-      const typed = fold(value);
-      const found = typed === '' ? undefined : this.counted.find((v) => fold(v) === typed);
-      return found || '';
+    /** the campaign value "New link" of the overview brought along */
+    handedOver(field: string, value: string): boolean {
+      const campaign = `${MatomoUrl.hashParsed.value.campaign || ''}`.trim().toLowerCase();
+      return field === 'campaign' && value !== '' && value.toLowerCase() === campaign;
     },
     schedulePreview() {
       if (this.timer) {

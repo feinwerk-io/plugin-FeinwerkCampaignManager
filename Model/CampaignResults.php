@@ -11,6 +11,7 @@ namespace Piwik\Plugins\FeinwerkCampaignManager\Model;
 
 use Piwik\Plugins\FeinwerkCampaignManager\Campaign\CampaignKey;
 use Piwik\Plugins\FeinwerkCampaignManager\Campaign\Overview;
+use Piwik\Plugins\FeinwerkCampaignManager\Campaign\Spellings;
 use Piwik\Plugins\FeinwerkCampaignManager\Dao\LinkDao;
 use Piwik\Plugins\FeinwerkCampaignManager\Http\InvalidInputException;
 use Piwik\Plugins\FeinwerkCampaignManager\Http\NotFoundException;
@@ -31,7 +32,7 @@ class CampaignResults
 
     public function __construct(
         private CampaignService $campaigns,
-        private CampaignReports $reports,
+        private CampaignNumbers $numbers,
         private LinkDao $links,
         private LinkResults $linkResults,
         private LinkReports $linkReports,
@@ -54,6 +55,9 @@ class CampaignResults
         if (mb_strlen($key, 'UTF-8') > CampaignService::TEXT_MAX) {
             throw new InvalidInputException($this->messages->textTooLong('campaign', CampaignService::TEXT_MAX));
         }
+        // a further spelling answers with the campaign it counts with: links to its page keep working
+        $spellings = $this->campaigns->spellings($idSite);
+        $key = $spellings->campaignOf($key);
         // the label Matomo's reports count the value under ("summer+sale" as "summer sale")
         $reported = Overview::reportKey($key);
         $today = $this->today->forSite($idSite);
@@ -75,10 +79,10 @@ class CampaignResults
             $to = $start;
         } else {
             $readFrom = max($start ?? $cap, $cap);
-            $daily = $this->reports->daily($idSite, $readFrom, $to, $segment, [$reported]);
+            $daily = $this->numbers->daily($idSite, $readFrom, $to, $segment, $spellings, [$reported]);
             ksort($daily);
             // the campaign's own days, first visit and goal count all visits; the numbers shown keep the segment
-            $plain = $segment === '' ? $daily : $this->reports->daily($idSite, $readFrom, $to, '', [$reported]);
+            $plain = $segment === '' ? $daily : $this->numbers->daily($idSite, $readFrom, $to, '', $spellings, [$reported]);
             ksort($plain);
             $firstVisit = null;
             foreach ($plain as $day => $numbers) {
@@ -110,7 +114,7 @@ class CampaignResults
             $numbers['revenue'] += (float) $n['revenue'];
         }
         try {
-            $row = $this->campaigns->rowOf($idSite, $key, $numbers['visits'] > 0 ? [$reported => $numbers] : []);
+            $row = $this->campaigns->rowOf($idSite, $key, $numbers['visits'] > 0 ? [$reported => $numbers] : [], $spellings);
         } catch (NotFoundException $e) {
             throw new NotFoundException($this->messages->campaignNoData($key, $idSite));
         }
@@ -121,7 +125,7 @@ class CampaignResults
             $goalDetails['endDate'] = $row['endDate'];
             $row['goal'] = Overview::goal($goalDetails, $plain, $reported, $readFrom, $today);
         }
-        $links = $this->detector->refresh($idSite, $this->links->activeByCampaign($idSite, $key), $now);
+        $links = $this->detector->refresh($idSite, $this->links->activeByCampaign($idSite, $this->linkValues($idSite, $key, $spellings)), $now);
         $results = [];
         if (!$notStarted) {
             foreach ($this->linkResults->forRows($idSite, $links, 'day', $from . ',' . $to, $segment) as $r) {
@@ -155,6 +159,23 @@ class CampaignResults
             'links' => $linkRows,
             'warnings' => $warnings,
         ];
+    }
+
+    /**
+     * The campaign values of the saved links that count with the campaign, in every form a link may write them.
+     *
+     * @return non-empty-list<string> campaign keys
+     */
+    private function linkValues(int $idSite, string $key, Spellings $spellings): array
+    {
+        $values = [$key => true];
+        foreach ($spellings->of($key) === [] ? [] : $this->links->basisValues($idSite) as $row) {
+            $value = CampaignKey::of((string) $row['campaign']);
+            if ($spellings->campaignOf($value) === $key) {
+                $values[$value] = true;
+            }
+        }
+        return array_map('strval', array_keys($values));
     }
 
     /** @return array<string, mixed>|null the campaign's details as Overview reads them */

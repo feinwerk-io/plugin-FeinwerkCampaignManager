@@ -60,6 +60,8 @@ class GetCampaignOverview extends Widget
             'feedback' => FeedbackSettings::forPage(),
             // the kit's tip line after the feedback row (admins and super users, never in embeds)
             'promo' => WidgetProps::promo($idSite),
+            // in its place on the result of an ad campaign
+            'adPromo' => WidgetProps::adPromo(),
         ]);
     }
 

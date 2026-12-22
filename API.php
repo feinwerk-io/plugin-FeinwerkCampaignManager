@@ -20,10 +20,12 @@ use Piwik\Plugins\FeinwerkCampaignManager\Http\NotFoundException;
 use Piwik\Plugins\FeinwerkCampaignManager\Link\Fields;
 use Piwik\Plugins\FeinwerkCampaignManager\Link\TemplateError;
 use Piwik\Plugins\FeinwerkCampaignManager\Link\TemplateSet;
+use Piwik\Plugins\FeinwerkCampaignManager\Campaign\CampaignKey;
 use Piwik\Plugins\FeinwerkCampaignManager\Campaign\Overview;
 use Piwik\Plugins\FeinwerkCampaignManager\Model\CampaignPresenter;
 use Piwik\Plugins\FeinwerkCampaignManager\Model\CampaignResults;
 use Piwik\Plugins\FeinwerkCampaignManager\Model\CampaignService;
+use Piwik\Plugins\FeinwerkCampaignManager\Model\CampaignSpellings;
 use Piwik\Plugins\FeinwerkCampaignManager\Model\InstanceContext;
 use Piwik\Plugins\FeinwerkCampaignManager\Model\LinkLiveDetector;
 use Piwik\Plugins\FeinwerkCampaignManager\Platform\PlatformConfig;
@@ -247,7 +249,8 @@ class API extends \Piwik\Plugin\API
      * @param int $idSite website id (required)
      * @param string $name the campaign's name, e.g. "Herbstaktion" (required, at most 255 characters)
      * @param string $parameter the campaign value in links (optional; the workspace's pattern builds it from the name
-     *                          when empty, and a given one must fit that pattern)
+     *                          when empty, and a given one must fit that pattern); a value that counts with another
+     *                          campaign here (getCampaignSpellings) answers HTTP 400
      * @param string $startDate first day, YYYY-MM-DD (optional)
      * @param string $endDate last day, YYYY-MM-DD (optional)
      * @return array{campaign: array, existed: bool} campaign: as getPlatformCampaigns lists it
@@ -266,11 +269,16 @@ class API extends \Piwik\Plugin\API
                 throw new InvalidInputException($this->messages()->invalidDate($param, $date));
             }
         }
+        if (trim($parameter) !== '') {
+            // before the workspace gets a campaign this Matomo would count with another one
+            StaticContainer::get(CampaignSpellings::class)->assertNoSpelling($idSite, 'parameter', $parameter);
+        }
         try {
             $website = $this->platformWebsite($idSite);
             $answer = StaticContainer::get(PlatformService::class)->createCampaign(
                 self::platformLanguage(), $website['id'], $name, trim($parameter), trim($startDate), trim($endDate)
             );
+            StaticContainer::get(PlatformService::class)->keepCreated($idSite, $answer['campaign']);
         } catch (PlatformError $e) {
             throw $this->platformError($e);
         }
@@ -661,10 +669,12 @@ class API extends \Piwik\Plugin\API
      *               campaignIdOnSave: bool}
      *         url: the link, null while there are errors; values: the cleaned values that would be saved; errors (block
      *         saving): required, too_long, invalid_url, unsupported_scheme, has_campaign_parameters; warnings (saving
-     *         is fine): host_not_in_site, near_duplicate (details: value, known), not_clean (spaces or "+" in a
-     *         value that no saved link and no campaign with details uses, never in the keyword; values only Matomo's
-     *         reports count are not checked here; details: value, clean (the value with hyphens instead of spaces and
-     *         "+")), not_read, id_in_use (a typed link ID another saved link carries; details: value, links); existingIdLink: the saved link with the same URL;
+     *         is fine): host_not_in_site, near_duplicate (the value has the letters of a known one or is one letter away;
+     *         details: value, known (the spelling to use), reason: links (saved links use it), campaign (it has campaign
+     *         details), visits (Matomo counted it in the last 30 days up to yesterday) or together (the value counts
+     *         together with that campaign, see getCampaignSpellings), visits: its visits of the last 30 days for the reason
+     *         visits, else 0), not_clean (spaces or "+" in a value the website does not use yet, never in the keyword;
+     *         details: value, clean (the value with hyphens instead of spaces and "+")), not_read, id_in_use (a typed link ID another saved link carries; details: value, links); existingIdLink: the saved link with the same URL;
      *         campaignIdOnSave: whether addLink will add a generated link ID
      */
     public function previewLink(
@@ -986,9 +996,11 @@ class API extends \Piwik\Plugin\API
     }
 
     /**
-     * Suggests values for one field while someone types: the values the website's saved links use, most used first;
-     * for the campaign field then also the campaign values Matomo counted in the last 30 days that no saved link uses
-     * yet (most visits first; spelling variants of saved values left out).
+     * Suggests values for one field while someone types: the values the website's saved links use, most used first. For
+     * the campaign field the campaigns with details come first (not archived, not over, last changed first), then the
+     * saved links' values, then the campaign values Matomo counted in the last 30 days up to yesterday that neither uses
+     * (most visits first; close spellings left out; up to an hour old). Archived campaigns are left out. Spellings
+     * counted together with a campaign (getCampaignSpellings) stand under that campaign.
      *
      * @param int $idSite website id (required)
      * @param string $field campaign, source, medium, keyword, content, group or placement
@@ -996,8 +1008,8 @@ class API extends \Piwik\Plugin\API
      * @param int $limit at most this many values, 1 to 100, default 20. Over HTTP Matomo also applies its own
      *                   filter_limit (100 unless the request or the instance says otherwise; -1 = all) and filter_offset
      * @return list<array{value: string, links: int, source: string, visits: int}> links: how many active saved links
-     *         use the value; source: links (a saved link uses it) or report (only counted by Matomo); visits: visits of
-     *         the last 30 days for report values, 0 for the others
+     *         use the value; source: campaign (it has campaign details), links (a saved link uses it) or report (only
+     *         counted by Matomo); visits: visits of the last 30 days for report values, 0 for the others
      */
     public function getSuggestions($idSite = null, string $field = '', string $query = '', $limit = 20): array
     {
@@ -1010,23 +1022,23 @@ class API extends \Piwik\Plugin\API
         }
         $limit = $this->intParam('limit', $limit, 1, 100);
         $query = mb_strtolower(trim($query), 'UTF-8');
-        $matches = static fn(string $value): bool => $query === '' || mb_strpos(mb_strtolower($value, 'UTF-8'), $query, 0, 'UTF-8') !== false;
-        $out = [];
-        $known = $this->service()->knownValues($idSite)[$field] ?? [];
-        foreach ($known as $value => $links) {
-            $value = (string) $value;
-            if ($matches($value)) {
-                $out[] = ['value' => $value, 'links' => (int) $links, 'source' => 'links', 'visits' => 0];
+        $matching = static fn(array $rows): array => array_values(array_filter(
+            $rows,
+            static fn(array $row): bool => $query === '' || mb_strpos(mb_strtolower($row['value'], 'UTF-8'), $query, 0, 'UTF-8') !== false
+        ));
+        $linked = $this->service()->knownValues($idSite)[$field] ?? [];
+        if ($field !== Fields::CAMPAIGN) {
+            $known = [];
+            foreach ($linked as $value => $links) {
+                $known[] = ['value' => (string) $value, 'links' => (int) $links, 'source' => 'links', 'visits' => 0];
             }
+            return array_slice($matching($known), 0, $limit);
         }
-        if ($field === Fields::CAMPAIGN && count($out) < $limit) {
-            foreach (StaticContainer::get(Suggestions::class)->countedCampaigns($idSite, array_map('strval', array_keys($known))) as $value => $visits) {
-                // a campaign value of digits only ("2025") comes back as an int array key: the API answers text
-                $value = (string) $value;
-                if ($matches($value)) {
-                    $out[] = ['value' => $value, 'links' => 0, 'source' => 'report', 'visits' => $visits];
-                }
-            }
+        $suggestions = StaticContainer::get(Suggestions::class);
+        $known = $suggestions->known($idSite, $linked);
+        $out = $matching($known);
+        if (count($out) < $limit) {
+            $out = array_merge($out, $matching($suggestions->counted($idSite, $known)));
         }
         return array_slice($out, 0, $limit);
     }
@@ -1053,7 +1065,7 @@ class API extends \Piwik\Plugin\API
      *               goal: ?array{metric: string, target: float, idGoal: ?int, value: float, progress: ?float, from: string,
      *               to: string, complete: bool}, savedGoal: ?array{metric: string, target: ?float, idGoal: ?int},
      *               warnings: string[], platform: ?array{id: string, name: string,
-     *               status: string, appUrl: ?string}}>
+     *               status: string, appUrl: ?string}, spellings: list<string>}>
      *         campaign: the campaign value (lower case, the key); phase: preparing (start in the future; no start but
      *         an end to come: until a live link is in use or a visit was counted; neither start nor end: details of the
      *         last 92 days without a visit in these days and without a link that went live, or a draft link of the last
@@ -1074,8 +1086,10 @@ class API extends \Piwik\Plugin\API
      *         are archived. The workspace list
      *         (at most 500 campaigns of the website) is read at most every 5 minutes; while the platform does not answer
      *         it is left out for a minute; standalone there is no call. goal is null when the campaign ended before the
-     *         92 days that can be read (getCampaignResults counts it over its own days). Sorted: running, preparing, ended,
-     *         archived, then by visits.
+     *         92 days that can be read (getCampaignResults counts it over its own days). spellings: further campaign
+     *         values someone counts together with this campaign (addCampaignSpellings): all numbers, links, phase, goal
+     *         and warnings of the row include them, and they have no row of their own. Sorted: running, preparing,
+     *         ended, archived, then by visits.
      */
     public function getCampaigns($idSite = null, string $period = '', string $date = '', string $segment = '', string $status = 'active'): array
     {
@@ -1096,9 +1110,10 @@ class API extends \Piwik\Plugin\API
      * Finds campaign data problems of a period on the Datenqualität page: spelling variants (campaign values Matomo
      * counts apart although they probably mean one campaign: the same apart from case and separators, or one typing
      * error apart) and campaign values Matomo counted that no saved link, no campaign details and (while connected) no
-     * campaign of the workspace explain. Matomo cannot
-     * merge variants afterwards; the suggested spelling is the one to use from now on. Numbers from Matomo's archived
-     * campaign report.
+     * campaign of the workspace explain. Matomo's own reports cannot merge variants afterwards: the suggested spelling is
+     * the one to use from now on, and addCampaignSpellings adds the others to it in this plugin's numbers. Variants
+     * already counted together are no finding any more; they stand in together. Numbers from Matomo's archived campaign
+     * report.
      *
      * @param int $idSite website id (required)
      * @param string $period day, week, month, year or range (required), as in Matomo's reports
@@ -1106,18 +1121,25 @@ class API extends \Piwik\Plugin\API
      *                     2026-11-01,2026-11-30 for a range) (required); one period: a list of dates (last30, or two
      *                     dates without period=range) answers HTTP 400
      * @param string $segment a Matomo segment (optional, all visits when empty; one Matomo does not know: HTTP 400)
-     * @return array{variants: list<array{suggested: string, visits: int, maybeDistinct: bool,
-     *         values: list<array{value: string, visits: int, conversions: int, savedLinks: int, hasDetails: bool}>}>,
-     *         unexplained: list<array{value: string, visits: int, conversions: int}>, counts: array{variants: int,
-     *         unexplained: int, unexplainedVisits: int, unexplainedApart: int, unexplainedApartVisits: int,
-     *         campaignVisits: int}}
-     *         variants: groups of two or more values, most visits first; suggested: the spelling to keep (most saved
-     *         links, then most visits), first in its group; savedLinks: active saved links with the value; hasDetails:
-     *         the value has campaign details; two or more known campaigns (with details, or campaigns of the connected
+     * @return array{variants: list<array{suggested: string, reason: string, visits: int, maybeDistinct: bool,
+     *         values: list<array{value: string, visits: int, conversions: int, savedLinks: int, hasDetails: bool,
+     *         archived: bool}>}>, together: list<array{campaign: string, visits: int, values: list<array{value: string,
+     *         visits: int, conversions: int, savedLinks: int, hasDetails: bool, archived: bool}>}>,
+     *         unexplained: list<array{value: string, visits: int, conversions: int, spellings: list<string>}>,
+     *         counts: array{variants: int, together: int, unexplained: int, unexplainedVisits: int,
+     *         unexplainedApart: int, unexplainedApartVisits: int, campaignVisits: int}}
+     *         variants: groups of two or more values, most visits first; suggested: the spelling to keep, first in its
+     *         group; reason: why it is suggested: "campaign" (it has campaign details or is a campaign of the
+     *         workspace), "together" (others already count with it), "links" (most saved links) or "visits" (most
+     *         visits); together: every campaign with further spellings counted with it, its own spelling first, each
+     *         with its own numbers in the period; savedLinks: active saved links with the value; hasDetails: the value
+     *         has campaign details; archived: they are archived (such a value is never suggested before others, and it
+     *         cannot be counted together with another campaign); two or more known campaigns (with details, or campaigns of the connected
      *         workspace) never form a group; maybeDistinct: every value of the group has its own saved links, so they
      *         may be distinct campaigns and none is recommended; unexplained: at most 50, most visits first (counts has
-     *         them all); unexplainedApart and unexplainedApartVisits: those of them in no variant group;
-     *         campaignVisits: all campaign visits of the period; values in lower case as Matomo counts them
+     *         them all), also a row of addresses encoded twice ("summer+sale" where the value of that name is reported as "summer
+     *         sale"; nothing counts together with it), spellings: further values counted with this one and in its numbers; unexplainedApart and
+     *         unexplainedApartVisits: those of them in no variant group; campaignVisits: all campaign visits of the period; values in lower case as Matomo counts them
      */
     public function getQualityIssues($idSite = null, string $period = '', string $date = '', string $segment = ''): array
     {
@@ -1137,7 +1159,8 @@ class API extends \Piwik\Plugin\API
      * archived campaign report per day (cron archiving is enough).
      *
      * @param int $idSite website id (required)
-     * @param string $campaign the campaign value as used in links (any case; required, HTTP 400 when empty)
+     * @param string $campaign the campaign value as used in links (any case; required, HTTP 400 when empty); a further
+     *                         spelling of a campaign (getCampaignSpellings) answers that campaign
      * @param string $segment a Matomo segment for the series, totals and per-link numbers (optional, all visits when
      *                        empty; one Matomo does not know: HTTP 400); the window, phase, goal and warnings always
      *                        count all visits
@@ -1166,7 +1189,8 @@ class API extends \Piwik\Plugin\API
      * Returns one campaign as getCampaigns lists it, for any campaign value of the website.
      *
      * @param int $idSite website id (required)
-     * @param string $campaign the campaign value as used in links (any case; required)
+     * @param string $campaign the campaign value as used in links (any case; required); a further spelling of a campaign
+     *                         (getCampaignSpellings) answers that campaign
      * @param string $period see getCampaigns (required)
      * @param string $date see getCampaigns (required)
      * @param string $segment see getCampaigns
@@ -1191,7 +1215,9 @@ class API extends \Piwik\Plugin\API
      * connected), call addPlatformCampaign first and pass the parameter it answers as campaign here.
      *
      * @param int $idSite website id (required)
-     * @param string $campaign the campaign value as used in links (required; stored cleaned and lower case)
+     * @param string $campaign the campaign value as used in links (required; stored cleaned and lower case); a value
+     *                         that counts with another campaign (getCampaignSpellings) answers HTTP 400: change the
+     *                         details of that campaign, or take the spelling apart first
      * @param string $name display name, e.g. "Autumn sale 2026" (optional, at most 255 characters)
      * @param string $startDate first day, YYYY-MM-DD (optional; decides the phase and the start of goal progress)
      * @param string $endDate last day, YYYY-MM-DD, not before startDate (optional)
@@ -1265,6 +1291,85 @@ class API extends \Piwik\Plugin\API
         $idSite = $this->idSite($idSite);
         Piwik::checkUserHasWriteAccess($idSite);
         return CampaignPresenter::details($this->campaigns()->setArchived($idSite, $campaign, false, Piwik::getCurrentUserLogin(), Date::now()->getDatetime()));
+    }
+
+    /**
+     * Lists which campaign values count together as one campaign on a website, because someone put them together
+     * (addCampaignSpellings): Matomo counts every spelling of a campaign value apart ("newsletter_november",
+     * "newsleter-november"), and its own reports keep doing so. Other plugins can read here how to add the rows of
+     * Matomo's campaign report: to the row with the label those of the spellings. Never calls the platform.
+     *
+     * @param int $idSite website id (required)
+     * @return list<array{campaign: string, label: string, spellings: list<string>}> campaign: the value the numbers stand
+     *         under, as its campaign details or the connected workspace write it; label: the same value as Matomo's
+     *         campaign report labels its row, in lower case ("summer sale" for "summer+sale"): compare rows with it, not
+     *         with campaign; spellings: the further values whose visits, conversions, revenue and links are added to it,
+     *         written as such labels too; a spelling that got details of its own counts for itself and is not listed; sorted by campaign, [] when nothing is counted together. Over
+     *         HTTP Matomo cuts the list to 100 rows unless the request says otherwise: add filter_limit=-1 for all
+     */
+    public function getCampaignSpellings($idSite = null): array
+    {
+        $idSite = $this->idSite($idSite);
+        Piwik::checkUserHasViewAccess($idSite);
+        $out = [];
+        foreach ($this->spellings()->forSite($idSite)->groups() as $campaign => $spellings) {
+            $out[] = ['campaign' => (string) $campaign, 'label' => Overview::reportKey((string) $campaign), 'spellings' => $spellings];
+        }
+        usort($out, static fn(array $a, array $b): int => strcmp($a['campaign'], $b['campaign']));
+        return $out;
+    }
+
+    /**
+     * Counts further spellings of a campaign value together with the campaign: from now on the overview, the campaign
+     * page, its goal, phase and warnings add their visits, conversions, revenue and links, for past days too. Matomo's
+     * reports and the saved links stay as they are, and removeCampaignSpellings undoes it at any time. Needs write
+     * access. The right partners come from getQualityIssues (variants); put only values together that mean one campaign.
+     *
+     * @param int $idSite website id (required)
+     * @param string $campaign the campaign value the numbers shall stand under (any case; required); it needs no details;
+     *                         an archived campaign answers HTTP 400 (restoreCampaign first)
+     * @param string[] $spellings the further campaign values, one entry per value (over HTTP spellings[]=a&spellings[]=b;
+     *                            a single text is one value, commas belong to it) (required, any case); a value with
+     *                            campaign details of its own, a campaign of the connected workspace, or a value that
+     *                            already counts with another campaign answers HTTP 400; at most 50 per campaign and 1000
+     *                            per website
+     * @return array{campaign: string, spellings: list<string>} the campaign with all its further spellings, those of
+     *         earlier calls included, written as in getCampaignSpellings
+     */
+    public function addCampaignSpellings($idSite = null, string $campaign = '', $spellings = null): array
+    {
+        self::utf8(__FUNCTION__, func_get_args());
+        $idSite = $this->idSite($idSite);
+        Piwik::checkUserHasWriteAccess($idSite);
+        $list = [];
+        foreach (is_array($spellings) ? $spellings : [$spellings] as $value) {
+            if ($value !== null && !is_scalar($value)) {
+                throw new InvalidInputException($this->messages()->required('spellings'));
+            }
+            self::utf8Text('spellings', (string) $value);
+            if (trim((string) $value) !== '') {
+                $list[] = (string) $value;
+            }
+        }
+        return $this->spellings()->add($idSite, $campaign, $list);
+    }
+
+    /**
+     * Counts spellings for themselves again that addCampaignSpellings put together with a campaign. Nothing is lost: each
+     * value has its own numbers again, as Matomo counts them. Needs write access.
+     *
+     * @param int $idSite website id (required)
+     * @param string $campaign the campaign value they count with (any case; required; HTTP 404 when none do)
+     * @param string $spelling one further spelling (any case; HTTP 404 when it does not count with the campaign);
+     *                         '' (default) takes all of them apart
+     * @return array{campaign: string, spellings: list<string>} the campaign with the spellings that still count with it
+     */
+    public function removeCampaignSpellings($idSite = null, string $campaign = '', string $spelling = ''): array
+    {
+        self::utf8(__FUNCTION__, func_get_args());
+        $idSite = $this->idSite($idSite);
+        Piwik::checkUserHasWriteAccess($idSite);
+        return $this->spellings()->remove($idSite, $campaign, $spelling);
     }
 
     /**
@@ -1361,10 +1466,16 @@ class API extends \Piwik\Plugin\API
     private static function utf8(string $method, array $args): void
     {
         foreach ((new \ReflectionMethod(self::class, $method))->getParameters() as $i => $param) {
-            $value = $args[$i] ?? null;
-            if (is_string($value) && !mb_check_encoding($value, 'UTF-8')) {
-                throw new InvalidInputException((new Messages())->invalidValue($param->getName(), mb_convert_encoding($value, 'UTF-8', 'UTF-8'), ['text in UTF-8']));
+            if (is_string($args[$i] ?? null)) {
+                self::utf8Text($param->getName(), $args[$i]);
             }
+        }
+    }
+
+    private static function utf8Text(string $param, string $value): void
+    {
+        if (!mb_check_encoding($value, 'UTF-8')) {
+            throw new InvalidInputException((new Messages())->invalidValue($param, mb_convert_encoding($value, 'UTF-8', 'UTF-8'), ['text in UTF-8']));
         }
     }
 
@@ -1433,6 +1544,11 @@ class API extends \Piwik\Plugin\API
     private function campaigns(): CampaignService
     {
         return StaticContainer::get(CampaignService::class);
+    }
+
+    private function spellings(): CampaignSpellings
+    {
+        return StaticContainer::get(CampaignSpellings::class);
     }
 
     private function detector(): LinkLiveDetector

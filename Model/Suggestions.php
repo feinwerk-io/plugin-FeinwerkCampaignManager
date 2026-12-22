@@ -9,55 +9,123 @@
 
 namespace Piwik\Plugins\FeinwerkCampaignManager\Model;
 
-use Piwik\Container\StaticContainer;
-use Piwik\Log\LoggerInterface;
 use Piwik\Plugins\FeinwerkCampaignManager\Campaign\CampaignKey;
+use Piwik\Plugins\FeinwerkCampaignManager\Campaign\KnownCampaigns;
 use Piwik\Plugins\FeinwerkCampaignManager\Campaign\Overview;
+use Piwik\Plugins\FeinwerkCampaignManager\Campaign\Spellings;
+use Piwik\Plugins\FeinwerkCampaignManager\Dao\CampaignDao;
 use Piwik\Plugins\FeinwerkCampaignManager\Link\NearDuplicates;
 
 /**
- * Suggestions from Matomo's reports for the link builder: campaign values counted in the last 30 days that no saved
- * link uses yet. Day archives only (cron archiving is enough); fails soft to no suggestions.
+ * The campaign values the link builder suggests: the planned campaigns first, then what saved links use, then what
+ * Matomo counted in the last 30 days. A spelling counted together with a campaign stands under that campaign.
  */
 class Suggestions
 {
-    public const DAYS = 30;
-
-    public function __construct(private CampaignReports $reports, private Today $today)
-    {
+    public function __construct(
+        private CountedCampaigns $counted,
+        private CampaignDao $campaigns,
+        private CampaignSpellings $spellings,
+        private Today $today
+    ) {
     }
 
     /**
-     * @param list<string> $saved the campaign values of the saved links, most used first
-     * @return array<string, int> value => visits, most visits first; values a saved link uses, and spelling variants of
-     *         them (NearDuplicates), left out
+     * Campaigns with details that are neither archived nor over, the last changed first, then the values of the saved
+     * links, those of archived campaigns left out.
+     *
+     * @param array<string|int, int> $linked campaign value => links, most used first
+     * @return array<string, array{value: string, links: int, source: string, visits: int}> report key => suggestion
      */
-    public function countedCampaigns(int $idSite, array $saved): array
+    public function known(int $idSite, array $linked): array
     {
-        $to = $this->today->forSite($idSite);
-        $from = (new \DateTimeImmutable($to . ' 00:00:00', new \DateTimeZone('UTC')))->modify('-' . (self::DAYS - 1) . ' days')->format('Y-m-d');
-        try {
-            $counted = $this->reports->forPeriod($idSite, 'day', $from . ',' . $to, '');
-        } catch (\Throwable $e) {
-            StaticContainer::get(LoggerInterface::class)->warning('FeinwerkCampaignManager: campaign suggestions not read: {message}', ['message' => $e->getMessage()]);
-            return [];
-        }
-        $savedKeys = [];
-        foreach ($saved as $value) {
-            // also as Matomo's reports show it ("summer+sale" as "summer sale")
-            $savedKeys[CampaignKey::of((string) $value)] = true;
-            $savedKeys[Overview::reportKey(CampaignKey::of((string) $value))] = true;
-        }
-        $near = NearDuplicates::of($saved);
+        $today = $this->today->forSite($idSite);
+        $details = $this->campaigns->all($idSite);
+        $archived = self::archived($details);
+        $planned = array_filter(
+            $details,
+            static fn(array $row): bool => $row['archived_at'] === null && ($row['end_date'] === null || $row['end_date'] >= $today)
+        );
+        usort($planned, static fn(array $a, array $b): int => [$b['updated_at'], $a['campaign']] <=> [$a['updated_at'], $b['campaign']]);
         $out = [];
-        foreach ($counted as $key => $numbers) {
-            $key = (string) $key;
-            if ((int) $numbers['visits'] <= 0 || isset($savedKeys[$key]) || $near->nearest($key) !== null) {
+        foreach ($planned as $row) {
+            $value = (string) $row['campaign'];
+            $out[Overview::reportKey(CampaignKey::of($value))] = ['value' => $value, 'links' => 0, 'source' => 'campaign', 'visits' => 0];
+        }
+        $spellings = $this->spellings->forSite($idSite);
+        foreach ($linked as $value => $links) {
+            $value = self::counts($spellings, (string) $value);
+            $label = Overview::reportKey(CampaignKey::of($value));
+            if (isset($archived[$label])) {
                 continue;
             }
-            $out[$key] = (int) $numbers['visits'];
+            $out[$label] ??= ['value' => $value, 'links' => 0, 'source' => 'links', 'visits' => 0];
+            $out[$label]['links'] += (int) $links;
         }
-        arsort($out);
         return $out;
+    }
+
+    /**
+     * What only Matomo counted, most visits first: without archived campaigns, the known values and spellings close to
+     * one, and without the few visits of a spelling close to one counted often. The builder's hint warns about these.
+     *
+     * @param array<string|int, array{value: string}> $known report key => suggestion, of known()
+     * @return list<array{value: string, links: int, source: string, visits: int}>
+     */
+    public function counted(int $idSite, array $known): array
+    {
+        $spellings = $this->spellings->forSite($idSite);
+        $details = $this->campaigns->all($idSite);
+        $archived = self::archived($details);
+        // a campaign that is over is not planned any more, but a typo of it stays a typo
+        $own = [];
+        foreach ($details as $row) {
+            $own[Overview::reportKey((string) $row['campaign'])] = true;
+        }
+        $own = array_diff_key($own, $archived);
+        $near = NearDuplicates::of(array_map('strval', array_keys($known + $own)));
+        $visits = [];
+        foreach ($this->counted->visits($idSite) as $key => $count) {
+            $value = self::counts($spellings, (string) $key);
+            $label = Overview::reportKey($value);
+            if (!isset($known[$label]) && !isset($archived[$label]) && (isset($own[$label]) || $near->nearest($value) === null)) {
+                $visits[$value] = ($visits[$value] ?? 0) + $count;
+            }
+        }
+        arsort($visits);
+        $often = NearDuplicates::of(array_map(
+            'strval',
+            array_keys(array_filter($visits, static fn(int $count): bool => $count >= KnownCampaigns::COUNTED_MIN))
+        ));
+        $out = [];
+        foreach ($visits as $value => $count) {
+            if ($count < KnownCampaigns::COUNTED_MIN && !isset($own[Overview::reportKey((string) $value)]) && $often->nearest((string) $value) !== null) {
+                continue;
+            }
+            // a value of digits only ("2025") comes back as an int array key: the API answers text
+            $out[] = ['value' => (string) $value, 'links' => 0, 'source' => 'report', 'visits' => $count];
+        }
+        return $out;
+    }
+
+    /**
+     * @param list<array> $details
+     * @return array<string, true> report keys of the archived campaigns
+     */
+    private static function archived(array $details): array
+    {
+        $out = [];
+        foreach ($details as $row) {
+            if ($row['archived_at'] !== null) {
+                $out[Overview::reportKey((string) $row['campaign'])] = true;
+            }
+        }
+        return $out;
+    }
+
+    /** the value itself, or the campaign it counts with */
+    private static function counts(Spellings $spellings, string $value): string
+    {
+        return $spellings->isSpelling($value) ? $spellings->campaignOf($value) : $value;
     }
 }

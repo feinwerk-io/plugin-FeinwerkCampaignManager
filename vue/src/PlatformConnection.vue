@@ -127,12 +127,22 @@
                   </thead>
                   <tbody>
                     <tr v-for="s in sites" :key="s.idSite">
-                      <td>
-                        {{ s.name }}
-                        <span class="fwcmp-platform__host">{{ host(s.url) }}</span>
+                      <td :data-label="tr('PlatformSiteColumn')">
+                        <!-- one block, so the stacked rows at phone width keep it together -->
+                        <span class="fwcmp-table__mainvalue">
+                          {{ s.name }}
+                          <span class="fwcmp-platform__host">{{ host(s.url) }}</span>
+                        </span>
                       </td>
-                      <td>{{ s.website ? s.website.name : '' }}</td>
-                      <td :class="{ 'fwcmp-platform__none': !s.match }">
+                      <td :data-label="tr('PlatformWebsiteColumn')">
+                        <span class="fwcmp-table__mainvalue">
+                          {{ s.website ? s.website.name : '-' }}
+                        </span>
+                      </td>
+                      <td
+                        :data-label="tr('PlatformMatchColumn')"
+                        :class="{ 'fwcmp-platform__none': !s.match }"
+                      >
                         {{ tr(`PlatformMatch_${s.match || 'none'}`) }}
                       </td>
                       <td>
