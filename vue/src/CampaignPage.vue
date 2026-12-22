@@ -241,6 +241,7 @@
             />
           </div>
         </div>
+        <div v-else-if="goalSet" class="fwcmp-hint">{{ goalLine }}</div>
         <div
           v-for="w in warnings"
           :key="w"
@@ -258,55 +259,78 @@
         <div v-if="!results.links.length" class="fwcmp-quality__none">
           {{ tr('NoCampaignLinks') }}
         </div>
-        <div v-else class="fwcmp-tablewrap">
-          <table v-content-table class="entityTable dataTable fwcmp-table">
+        <!-- no link is counted apart: the campaign's total next to each would look like a
+          comparison, so the table names the links and the line says why there are no numbers -->
+        <PerLinkHint
+          v-if="results.links.length && !countsLinks"
+          class="fwcmp-campaign__perlink"
+          :mcr-active="mcrActive"
+          :marketplace-url="marketplaceUrl"
+        />
+        <div v-if="results.links.length" class="fwcmp-tablewrap">
+          <table v-content-table class="entityTable dataTable fwcmp-table fwcmp-campaign__links">
             <thead>
               <tr>
                 <th>{{ tr('Channel') }}</th>
                 <th>{{ tr('LinkStatusHead') }}</th>
-                <th class="fwcmp-table__num">{{ tr('Visits') }}</th>
-                <th class="fwcmp-table__num">{{ tr('Conversions') }}</th>
-                <th>{{ tr('LastVisit') }}</th>
+                <template v-if="countsLinks">
+                  <th class="fwcmp-table__num">{{ tr('Visits') }}</th>
+                  <th class="fwcmp-table__num">{{ tr('Conversions') }}</th>
+                  <th>{{ tr('LastVisit') }}</th>
+                </template>
+                <th v-else-if="linksHaveStart">{{ tr('StartDate') }}</th>
               </tr>
             </thead>
             <tbody>
               <tr v-for="item in results.links" :key="item.link.idLink">
                 <td :data-label="tr('Channel')">
-                  {{ channel(item.link) }}
-                  <span
-                    v-if="detail(item.link)"
-                    class="fwcmp-table__note"
-                  >{{ detail(item.link) }}</span>
+                  <!-- one block: stacked rows keep the channel and its content together -->
+                  <span class="fwcmp-table__mainvalue">
+                    {{ channel(item.link) }}
+                    <span
+                      v-if="detail(item.link)"
+                      class="fwcmp-table__note"
+                    >{{ detail(item.link) }}</span>
+                  </span>
                 </td>
                 <td :data-label="tr('LinkStatusHead')">
                   <span :class="`fwcmp-badge fwcmp-badge--${item.link.status}`">
                     {{ tr(`LinkStatus_${item.link.status}`) }}
                   </span>
                 </td>
-                <td class="fwcmp-table__num" :data-label="tr('Visits')">
-                  <span class="fwcmp-table__value">
-                    {{ item.results ? number(item.results.visits) : '-' }}
-                    <span
-                      v-if="item.results
-                        && (item.results.basis !== 'link_id' || item.results.sharedWith > 1)"
+                <td v-if="!countsLinks && linksHaveStart" :data-label="tr('StartDate')">
+                  {{ item.link.startDate ? day(item.link.startDate) : '' }}
+                </td>
+                <template v-if="countsLinks">
+                  <td class="fwcmp-table__num" :data-label="tr('Visits')">
+                    <!-- a link counted only with the campaign, next to links with numbers: none -->
+                    <span v-if="campaignOnly(item)" class="fwcmp-table__value">-<span
                       class="fwcmp-table__basis"
-                    >{{ tr(`ResultsBasisShort_${item.results.basis}`) }}</span>
-                  </span>
-                </td>
-                <td class="fwcmp-table__num" :data-label="tr('Conversions')">
-                  {{ item.results ? number(item.results.conversions) : '-' }}
-                </td>
-                <td :data-label="tr('LastVisit')">
-                  <template v-if="item.lastVisitDay">{{ day(item.lastVisitDay) }}</template>
-                  <!-- an empty cell says why: "none yet" only for a link counted on its own -->
-                  <span
-                    v-else-if="!item.results || ownNumbers(item)"
-                    class="fwcmp-table__note"
-                  >{{ tr('NoVisitYet') }}</span>
-                  <span v-else class="fwcmp-table__value">-<span
-                    class="fwcmp-table__basis"
-                  >{{ tr('LastVisitNotPerLink') }}</span></span>
-                </td>
+                    >{{ tr('LastVisitNotPerLink') }}</span></span>
+                    <span v-else class="fwcmp-table__value">
+                      {{ item.results ? number(item.results.visits) : '-' }}
+                      <span
+                        v-if="item.results && !ownNumbers(item)"
+                        class="fwcmp-table__basis"
+                      >{{ basisText(item) }}</span>
+                    </span>
+                  </td>
+                  <td class="fwcmp-table__num" :data-label="tr('Conversions')">
+                    {{ item.results && !campaignOnly(item)
+                      ? number(item.results.conversions) : '-' }}
+                  </td>
+                  <td :data-label="tr('LastVisit')">
+                    <template v-if="item.lastVisitDay">{{ day(item.lastVisitDay) }}</template>
+                    <!-- an empty cell says why: "none yet" only for a link counted on its own -->
+                    <span
+                      v-else-if="!campaignOnly(item) && (!item.results || ownNumbers(item))"
+                      class="fwcmp-table__note"
+                    >{{ tr('NoVisitYet') }}</span>
+                    <span v-else class="fwcmp-table__value">-<span
+                      class="fwcmp-table__basis"
+                    >{{ tr('LastVisitNotPerLink') }}</span></span>
+                  </td>
+                </template>
               </tr>
             </tbody>
           </table>
@@ -327,6 +351,18 @@
           <h4 class="fwcmp-campaign__verdict">{{ verdict }}</h4>
           <div class="fwcmp-hint">{{ goalText }}</div>
         </template>
+        <template v-else-if="goalSet">
+          <h4 class="fwcmp-campaign__verdict">{{ goalSet }}</h4>
+          <div class="fwcmp-hint">
+            {{ goalNote }}
+            <button
+              v-if="canWrite && !results.campaign.startDate"
+              type="button"
+              class="fwcmp-linkbutton"
+              @click="panelOpen = true"
+            >{{ tr('EditDetails') }}</button>
+          </div>
+        </template>
         <div v-else class="fwcmp-hint fwcmp-campaign__nogoal">
           {{ tr('ResultGoalHint') }}
           <button
@@ -344,8 +380,13 @@
         </template>
         <!-- the hint only where links have no numbers of their own (no link ID counted apart), not
           where they have them but no visit yet -->
-        <div v-else-if="results.links.length > 1 && ownLinks.length < 2" class="fwcmp-hint">
-          {{ tr('PerLinkNeedsMcr') }}
+        <PerLinkHint
+          v-else-if="results.links.length > 1 && !countsLinks"
+          :mcr-active="mcrActive"
+          :marketplace-url="marketplaceUrl"
+        />
+        <div v-else-if="results.links.length > 1 && ownIdLinks < 2" class="fwcmp-hint">
+          {{ tr('RankNeedsLinkIds') }}
         </div>
         <h4 class="fwcmp-step__title">{{ tr('NotesAndLearnings') }}</h4>
         <div v-if="results.campaign.notes" class="fwcmp-campaign__notes">
@@ -386,7 +427,9 @@
           >, {{ siteName }}</template>
         </div>
         <h3 class="fwcmp-summary__title">
-          {{ tr('LabelValue', label(results.campaign), verdict) }}
+          {{ goalSet
+            ? label(results.campaign)
+            : tr('LabelValue', label(results.campaign), verdict) }}
         </h3>
         <div class="fwcmp-summary__lead">{{ summaryLead }}</div>
         <dl class="fwcmp-quality__tiles">
@@ -459,9 +502,17 @@ import {
 } from './api';
 import ActionMenu, { ActionMenuItem } from './ActionMenu.vue';
 import CampaignDetailsPanel from './CampaignDetailsPanel.vue';
+import PerLinkHint from './PerLinkHint.vue';
 import FeedbackBar, { FeedbackSettings } from './FeedbackBar.vue';
 import PromoLine, { PromoVariables } from './PromoLine.vue';
 import copyText from './clipboard';
+import {
+  goalPercent,
+  goalSetLine,
+  goalSetNote,
+  goalSetText,
+  goalVerdict,
+} from './goal';
 import plainText from './plainText';
 import shortDay from './shortDay';
 import { startUrl, statusKey } from './workspaceStatus';
@@ -519,6 +570,10 @@ export default defineComponent({
      * reports (devices, pages, goals), otherwise only the visitor log (needs no archiving)
      */
     segmentReports: { type: Boolean, default: false },
+    /** Marketing Campaigns Reporting is active: links with a link ID are counted apart */
+    mcrActive: { type: Boolean, default: false },
+    /** that plugin's page in Matomo's Marketplace for super users ('' for everyone else) */
+    marketplaceUrl: { type: String, default: '' },
     /** the website's currency code (ISO 4217), for revenue */
     currency: { type: String, default: '' },
     siteName: { type: String, default: '' },
@@ -532,6 +587,7 @@ export default defineComponent({
     Alert,
     CampaignDetailsPanel,
     FeedbackBar,
+    PerLinkHint,
     PromoLine,
     WidgetLoader,
     ActionMenu,
@@ -664,8 +720,8 @@ export default defineComponent({
       return complete ? text : `${text} ${this.tr('WindowIncomplete', this.day(from))}`;
     },
     summaryLead(): string {
-      const goal = this.results && this.results.campaign.goal ? ` ${this.goalText}` : '';
-      return `${this.summaryDaysText}${goal}`;
+      const goal = this.goalText || this.goalLine;
+      return goal ? `${this.summaryDaysText} ${goal}` : this.summaryDaysText;
     },
     /** the summary is read without the period selector: only the days it counts */
     summaryDaysText(): string {
@@ -682,12 +738,22 @@ export default defineComponent({
       return complete ? text : `${text} ${this.tr('WindowIncomplete', this.day(from))}`;
     },
     goalTargetText(): string {
-      const goal = this.results ? this.results.campaign.goal : null;
-      if (!goal) {
+      const goal = this.results ? this.results.campaign.savedGoal : null;
+      if (!goal || goal.target === null) {
         return this.tr('GoalMetric_none');
       }
       const target = goal.metric === 'revenue' ? this.money(goal.target) : this.number(goal.target);
       return this.tr('LabelValue', this.tr(`GoalMetric_${goal.metric}`), target);
+    },
+    /** the saved goal while it has no progress yet, and why */
+    goalSet(): string {
+      return this.results ? goalSetText(this.results.campaign, this) : '';
+    },
+    goalLine(): string {
+      return this.results ? goalSetLine(this.results.campaign, this) : '';
+    },
+    goalNote(): string {
+      return this.results ? goalSetNote(this.results.campaign, this) : '';
     },
     goalText(): string {
       const c = this.results ? this.results.campaign : null;
@@ -706,16 +772,7 @@ export default defineComponent({
       if (!c || !c.goal) {
         return this.tr('Result_nogoal');
       }
-      const p = this.percent(c);
-      if (p > 100) {
-        return this.tr('Result_exceeded');
-      }
-      if (p === 100) {
-        return this.tr('Result_reached');
-      }
-      return c.phase === 'ended' || c.phase === 'archived'
-        ? this.tr('Result_missed')
-        : this.tr('Result_interim');
+      return this.tr(goalVerdict(c.goal, c.phase === 'ended' || c.phase === 'archived'));
     },
     warnings(): string[] {
       if (!this.results) {
@@ -730,6 +787,18 @@ export default defineComponent({
         }
       });
       return out;
+    },
+    /** at least one link is counted apart from the campaign (by its link ID or its keyword) */
+    countsLinks(): boolean {
+      return !!this.results && this.results.links.some((l) => !this.campaignOnly(l));
+    },
+    /** links with a link ID of their own, also before the campaign starts and has results */
+    ownIdLinks(): number {
+      return !this.results ? 0 : this.results.links.filter((l) => (l.results
+        ? this.ownNumbers(l) : this.mcrActive && !!l.link.values.campaignId)).length;
+    },
+    linksHaveStart(): boolean {
+      return !!this.results && this.results.links.some((l) => !!l.link.startDate);
     },
     /** links counted by their own link ID, most conversions (then visits) first */
     ownLinks(): CampaignResults['links'] {
@@ -871,7 +940,7 @@ export default defineComponent({
       return this.tr('NoDates');
     },
     percent(row: CampaignRow): number {
-      return row.goal && row.goal.progress !== null ? Math.round(row.goal.progress * 100) : 0;
+      return goalPercent(row.goal);
     },
     goalOf(metric: string): string {
       const goal = this.results ? this.results.campaign.goal : null;
@@ -904,9 +973,26 @@ export default defineComponent({
       const c = r.campaign;
       return [
         { key: 'period', done: !!(c.startDate && c.endDate) },
-        { key: 'goal', done: !!c.goal },
+        { key: 'goal', done: !!c.savedGoal && c.savedGoal.target !== null },
         { key: 'links', done: r.links.length > 0 },
       ];
+    },
+    /**
+     * Matomo counts the link only with the whole campaign. A campaign that has not started has no
+     * results yet: then the link's values say how it will be counted, as on the server.
+     */
+    campaignOnly(item: CampaignResults['links'][number]): boolean {
+      if (item.results) {
+        return item.results.basis === 'campaign';
+      }
+      const { campaignId, keyword } = item.link.values;
+      return !(this.mcrActive && campaignId) && !keyword;
+    },
+    /** what a number counts, and for how many saved links together, as in the saved links */
+    basisText(item: CampaignResults['links'][number]): string {
+      const { basis, sharedWith } = item.results!;
+      const short = this.tr(`ResultsBasisShort_${basis}`);
+      return sharedWith > 1 ? `${short}, ${this.tr('ResultsShared', this.number(sharedWith))}` : short;
     },
     /** the link is counted by a link ID of its own that no other saved link carries */
     ownNumbers(item: CampaignResults['links'][number]): boolean {

@@ -373,10 +373,13 @@ export default defineComponent({
         this.form.startDate = row.startDate || '';
         this.form.endDate = row.endDate || '';
         this.form.notes = row.notes || '';
-        if (row.goal) {
-          this.form.goalMetric = row.goal.metric;
-          this.form.goalTarget = `${row.goal.target}`;
-          this.form.idGoal = row.goal.idGoal === null ? '' : `${row.goal.idGoal}`;
+        // the saved goal, not its progress: that is empty before the start, and saving the form
+        // would then clear the goal
+        const goal = row.savedGoal;
+        if (goal) {
+          this.form.goalMetric = goal.metric;
+          this.form.goalTarget = goal.target === null ? '' : `${goal.target}`;
+          this.form.idGoal = goal.idGoal === null ? '' : `${goal.idGoal}`;
         }
       }
       if (this.goals.length === 0) {

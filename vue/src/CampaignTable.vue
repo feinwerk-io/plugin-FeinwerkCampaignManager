@@ -107,8 +107,13 @@
               <td class="fwcmp-table__num fwcmp-nowrap" :data-label="tr('Revenue')">
                 {{ money(row.period.revenue) }}
               </td>
-              <td v-if="show.goal" class="fwcmp-nowrap" :data-label="tr('GoalProgressHead')">
-                {{ row.goal ? `${percent(row)} %` : '' }}
+              <td
+                v-if="show.goal"
+                :class="row.goal ? 'fwcmp-nowrap' : ''"
+                :data-label="tr('GoalProgressHead')"
+              >
+                <template v-if="row.goal">{{ percent(row) }} %</template>
+                <span v-else class="fwcmp-table__note">{{ goalSet(row) }}</span>
               </td>
               <td v-if="show.links" :data-label="tr('Links')">{{ statesText(row) }}</td>
               <!-- the cards' actions: a new link at once, the rest in the menu -->
@@ -142,8 +147,9 @@ import { ContentTable, translate } from 'CoreHome';
 import ActionMenu, { ActionMenuItem } from './ActionMenu.vue';
 import { CampaignRow } from './api';
 import { campaignPageUrl, tableSort } from './campaignPage';
+import { goalPercent, goalSetText } from './goal';
 import shortDay from './shortDay';
-import { statusKey } from './workspaceStatus';
+import { startUrl, statusKey } from './workspaceStatus';
 
 const PREFIX = 'FeinwerkCampaignManager_';
 
@@ -183,7 +189,7 @@ export default defineComponent({
     show(): { period: boolean, goal: boolean, links: boolean } {
       return {
         period: this.rows.some((r) => !!(r.startDate || r.endDate)),
-        goal: this.rows.some((r) => !!r.goal),
+        goal: this.rows.some((r) => !!r.goal || !!this.goalSet(r)),
         links: this.rows.some((r) => r.activeLinks > 0),
       };
     },
@@ -301,7 +307,10 @@ export default defineComponent({
       return row.endDate ? this.tr('Until', this.day(row.endDate)) : '';
     },
     percent(row: CampaignRow): number {
-      return row.goal && row.goal.progress !== null ? Math.round(row.goal.progress * 100) : 0;
+      return goalPercent(row.goal);
+    },
+    goalSet(row: CampaignRow): string {
+      return goalSetText(row, this);
     },
     statesText(row: CampaignRow): string {
       const states = row.linkStates || { draft: 0, live: 0, ended: 0 };
@@ -330,6 +339,13 @@ export default defineComponent({
         });
       }
       items.push({ key: 'analyse', label: this.tr('AnalyseInMatomo'), href: this.analyseUrl(row) });
+      // a workspace campaign that is not live is started in the app, as from its card
+      const start = startUrl(row);
+      if (start) {
+        items.push({
+          key: 'start', label: this.tr('PlatformStartCampaign'), href: start, external: true,
+        });
+      }
       if (this.canWrite && row.hasDetails && this.busy !== row.campaign) {
         items.push({
           key: 'archive',

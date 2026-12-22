@@ -960,9 +960,10 @@ class API extends \Piwik\Plugin\API
      * @param int $idLink only this saved link (optional)
      * @return list<array{idLink: int, basis: string, sharedWith: int, visits: int, conversions: int, revenue: float}>
      *         in the order of getLinks; basis: link_id (exact, the link's ID in Marketing Campaigns Reporting's report),
-     *         campaign_keyword or campaign (the row in Matomo's campaign report); sharedWith: how many saved links are
-     *         counted by that row (1 = only this link; more: the numbers are those of all of them); revenue in the
-     *         website's currency
+     *         campaign_keyword or campaign (the row in Matomo's campaign report; it also counts visits from links not
+     *         saved here, so with campaign the numbers are the whole campaign's, not the link's); sharedWith: how many
+     *         saved links are counted by that row (1 = no other saved link; more: the numbers are those of all of
+     *         them); revenue in the website's currency
      */
     public function getLinkResults($idSite = null, string $period = '', string $date = '', string $segment = '', string $status = 'active', string $search = '', $limit = 100, $offset = 0, $idLink = null): array
     {
@@ -1050,19 +1051,27 @@ class API extends \Piwik\Plugin\API
      *               endDate: ?string, notes: ?string,
      *               period: array{visits: int, conversions: int, revenue: float}, recentVisits: int,
      *               goal: ?array{metric: string, target: float, idGoal: ?int, value: float, progress: ?float, from: string,
-     *               to: string, complete: bool}, warnings: string[], platform: ?array{id: string, name: string,
+     *               to: string, complete: bool}, savedGoal: ?array{metric: string, target: ?float, idGoal: ?int},
+     *               warnings: string[], platform: ?array{id: string, name: string,
      *               status: string, appUrl: ?string}}>
-     *         campaign: the campaign value (lower case, the key); phase: preparing (start in the future, or saved links
-     *         without visits yet), running (started and not ended, or visits in the last 30 days), ended, archived;
+     *         campaign: the campaign value (lower case, the key); phase: preparing (start in the future; no start but
+     *         an end to come: until a live link is in use or a visit was counted; neither start nor end: details of the
+     *         last 92 days without a visit in these days and without a link that went live, or a draft link of the last
+     *         92 days, a link whose first day is to come, or one live for less than 30 days, without a visit since the
+     *         link's first day of use, else since the day it was saved), running (started and not ended, or visits in
+     *         the last 30 days, or no start, an end to come and a live link in use or earlier visits), ended (its end
+     *         has passed; without dates: everything else), archived; never depends on period or segment;
      *         source: details, workspace (a campaign of the connected Feinwerk Campaigns workspace's website), links or
      *         report (only counted by Matomo); hasDetails: whether this Matomo keeps details for it; linkStates: its
      *         active saved links per status (see getLink); period: numbers of the requested period;
      *         recentVisits: visits of the last 30 days; goal: progress from the start (at most the last 92 days, complete
-     *         false when the start lies before) to the end or today; warnings: no_visits_since_start (running, started
+     *         false when the start lies before) to the end or today, null while nothing counts yet; savedGoal: the goal
+     *         as saved, also before the start or without one; warnings: no_visits_since_start (running, started
      *         at least 2 days ago, no visit since); platform: while connected, the workspace campaign with this campaign
      *         value (its id for addPlatformLink, its name, its status in Feinwerk Campaigns: draft, preparing, ready,
      *         live, paused or ended, and appUrl to open it there), else null. A workspace campaign without details takes
-     *         its name and dates from the workspace and, without dates, its phase from that status. The workspace list
+     *         its name and dates from the workspace; its phase always comes from that status, unless its details here
+     *         are archived. The workspace list
      *         (at most 500 campaigns of the website) is read at most every 5 minutes; while the platform does not answer
      *         it is left out for a minute; standalone there is no call. goal is null when the campaign ended before the
      *         92 days that can be read (getCampaignResults counts it over its own days). Sorted: running, preparing, ended,
@@ -1139,8 +1148,11 @@ class API extends \Piwik\Plugin\API
      *         when the value has no details, no active saved link and no visit in its days; reading marks drafts of the
      *         campaign live whose first visit Matomo has counted, as getLinks); series: one entry per day of
      *         the window; links: its active saved links (as getLink) with their numbers over the same days (as
-     *         getLinkResults) and, for links counted by a link ID no other saved link carries, the last day with a visit
-     *         (all visits, whatever segment); warnings: link_quiet (such a live link with no visit for 5 days)
+     *         getLinkResults, null before the campaign starts; basis campaign means Matomo counts only the whole
+     *         campaign, and sharedWith above 1 that all these links are counted together: such numbers are not one
+     *         link's, so do not compare links by them) and, for links counted by a link ID no other saved link
+     *         carries, the last day with a visit (all visits, whatever segment); warnings: link_quiet (such a live link
+     *         with no visit for 5 days)
      */
     public function getCampaignResults($idSite = null, string $campaign = '', string $segment = ''): array
     {

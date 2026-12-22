@@ -24,6 +24,8 @@ class PlatformService
     public const STATUS_TTL = 300;
     /** after a failed /status (unreachable, switched off internet) the next try waits this long; blocked: an hour */
     public const FAILED_TTL = 60;
+    /** seconds until a lost connection is asked again */
+    public const LOST_TTL = 86400;
 
     public function __construct(private Store $store, private Client $client)
     {
@@ -198,8 +200,9 @@ class PlatformService
         $out['workspace'] = ['id' => $connection->workspaceId, 'name' => $connection->workspaceName];
         $cache = Cache::getLazyCache();
         $key = self::statusKey($connection, $lang);
-        // a revoked token or a lost access stays so until someone connects again: no call for it
-        if ($connection->state === 'lost') {
+        // a revoked token or a lost access stays so until someone connects again; asked once a day all the same, as an
+        // older version may have taken a proxy's error page for it
+        if ($connection->state === 'lost' && !$this->askLostAgain($connection, $nowDatetime)) {
             return ['state' => 'lost', 'reason' => 'connection_lost'] + $out;
         }
         // a failed answer is remembered for a while, so pages never wait on an unreachable platform one by one
@@ -547,6 +550,20 @@ class PlatformService
         $value = $this->guarded($connection, $load);
         $cache->save($key, $value, $ttl);
         return $value;
+    }
+
+    /** the question is noted in the database before it is asked, so it stays at one a day without a cache too */
+    private function askLostAgain(ConnectionState $connection, string $nowDatetime): bool
+    {
+        $since = strtotime($connection->stateAt);
+        if ($since === false || (int) strtotime($nowDatetime) - $since < self::LOST_TTL) {
+            return false;
+        }
+        try {
+            return $this->store->saveConnectionIfToken($connection->withState('lost', $nowDatetime));
+        } catch (\Throwable $e) {
+            return false;
+        }
     }
 
     private function remember(ConnectionState $connection, string $state, string $at): ConnectionState

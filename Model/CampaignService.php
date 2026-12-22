@@ -13,10 +13,12 @@ use Piwik\Db;
 use Piwik\Plugin\Manager as PluginManager;
 use Piwik\Plugins\FeinwerkCampaignManager\Campaign\CampaignKey;
 use Piwik\Plugins\FeinwerkCampaignManager\Campaign\Overview;
+use Piwik\Plugins\FeinwerkCampaignManager\Campaign\Phase;
 use Piwik\Plugins\FeinwerkCampaignManager\Dao\CampaignDao;
 use Piwik\Plugins\FeinwerkCampaignManager\Dao\LinkDao;
 use Piwik\Plugins\FeinwerkCampaignManager\Http\InvalidInputException;
 use Piwik\Plugins\FeinwerkCampaignManager\Http\NotFoundException;
+use Piwik\Plugins\FeinwerkCampaignManager\Link\LinkStatus;
 use Piwik\Plugins\Goals\API as GoalsApi;
 
 /**
@@ -48,8 +50,8 @@ class CampaignService
      */
     public function overview(int $idSite, string $period, string $date, string $segment, string $status): array
     {
-        $details = $this->domainDetails($idSite);
         $today = $this->today->forSite($idSite);
+        $details = $this->domainDetails($idSite);
         $workspace = $this->workspace->forSite($idSite);
         [$from, $to] = Overview::window($details, $today, $workspace, $status);
         return Overview::build(
@@ -60,7 +62,8 @@ class CampaignService
             $today,
             $status,
             $this->linkStates($idSite, $today),
-            $workspace
+            $workspace,
+            fn(array $keys): array => $this->reports->lastVisits($idSite, $keys, $today)
         );
     }
 
@@ -94,7 +97,8 @@ class CampaignService
         [$from, $to] = Overview::window($details, $today, $workspace, 'all');
         $daily = $this->reports->daily($idSite, $from, $to, '', [$reported]);
         $states = array_intersect_key($this->linkStates($idSite, $today), [$key => true]);
-        foreach (Overview::build($details, $links, $numbers, $daily, $today, 'all', $states, $workspace) as $row) {
+        $lastVisits = fn(array $keys): array => $this->reports->lastVisits($idSite, $keys, $today);
+        foreach (Overview::build($details, $links, $numbers, $daily, $today, 'all', $states, $workspace, $lastVisits) as $row) {
             if ($row['campaign'] === $key) {
                 return $row;
             }
@@ -227,6 +231,7 @@ class CampaignService
                 'idGoal' => $row['idgoal'] === null ? null : (int) $row['idgoal'],
                 'notes' => $row['notes'] === null ? null : (string) $row['notes'],
                 'archived' => $row['archived_at'] !== null,
+                'createdOn' => $this->today->dayOf($idSite, (string) $row['created_at']),
             ];
         }
         return $out;
@@ -245,7 +250,11 @@ class CampaignService
         return $out;
     }
 
-    /** @return array<string, array{draft: int, live: int, ended: int}> key => active saved links per status */
+    /**
+     * @return array<string, array{draft: int, live: int, ended: int, plannedOn: ?string, inUse: bool}> key => active saved
+     *         links per status, the day of the newest planned one (Phase::isPlannedLink): its first day of use, or
+     *         without one the day it was saved; and whether a live one has reached that day
+     */
     private function linkStates(int $idSite, string $today): array
     {
         $out = [];
@@ -254,8 +263,14 @@ class CampaignService
             if ($key === '') {
                 continue;
             }
-            $out[$key] = $out[$key] ?? ['draft' => 0, 'live' => 0, 'ended' => 0];
-            $out[$key][LinkLiveDetector::status($row, $today)]++;
+            $status = LinkLiveDetector::status($row, $today);
+            $out[$key] = $out[$key] ?? ['draft' => 0, 'live' => 0, 'ended' => 0, 'plannedOn' => null, 'inUse' => false];
+            $out[$key][$status]++;
+            $day = (string) ($row['start_date'] ?? '') ?: $this->today->dayOf($idSite, (string) $row['created_at']);
+            if ($day > ($out[$key]['plannedOn'] ?? '') && Phase::isPlannedLink($status, $day, LinkPresenter::liveSince($row, $status), $today)) {
+                $out[$key]['plannedOn'] = $day;
+            }
+            $out[$key]['inUse'] = $out[$key]['inUse'] || ($status === LinkStatus::LIVE && $day <= $today);
         }
         return $out;
     }

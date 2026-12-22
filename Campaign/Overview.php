@@ -75,13 +75,16 @@ final class Overview
      * @param array<string, array> $period key => numbers of the selected period (Numbers::all())
      * @param array<string, array<string, array>> $daily YYYY-MM-DD => key => numbers, for the days of window()
      * @param string $status active, archived or all
-     * @param array<string, array{draft: int, live: int, ended: int}> $linkStates key => active saved links per status
+     * @param array<string, array{draft: int, live: int, ended: int, plannedOn: ?string, inUse: bool}> $linkStates key => active saved
+     *        links per status, and the day of the newest planned one (Phase::isPlannedLink)
      * @param array<string, array{id: string, name: string, status: string, startsOn: ?string, endsOn: ?string, appUrl: ?string}> $workspace
      *        key => the campaign of the connected workspace's website with that campaign value;
      *        its name and dates stand in where the details have none, its status gives the phase (over the dates)
+     * @param (callable(list<string>): array<string, string>)|null $lastVisits report keys => their last day with a visit
+     *        within the readable days; asked at most once, only for campaigns whose phase it decides
      * @return list<array> see API::getCampaigns
      */
-    public static function build(array $details, array $links, array $period, array $daily, string $today, string $status, array $linkStates = [], array $workspace = []): array
+    public static function build(array $details, array $links, array $period, array $daily, string $today, string $status, array $linkStates = [], array $workspace = [], ?callable $lastVisits = null): array
     {
         [$from] = self::window($details, $today, $workspace, $status);
         $recentFrom = self::addDays($today, -(self::RECENT_DAYS - 1));
@@ -120,6 +123,22 @@ final class Overview
             $keys[(string) $key] = 'report';
         }
 
+        // the phase never depends on the period or the segment: earlier visits are always looked up in the same days
+        $recent = [];
+        $undecided = [];
+        foreach (array_keys($keys) as $key) {
+            $key = (string) $key;
+            $rk = $reportKeyOf[$key] ?? $key;
+            $recent[$key] = self::sum($daily, $rk, $recentFrom, $today, 'visits', null);
+            // archived campaigns have their phase without it, and the archived view shows no others
+            if ($status !== 'archived' && !isset(self::WORKSPACE_PHASES[$workspace[$key]['status'] ?? ''])
+                && Phase::dependsOnLastVisit(self::withWorkspace($details[$key] ?? null, $workspace[$key] ?? null), $today, $recent[$key], $linkStates[$key] ?? [])
+            ) {
+                $undecided[] = $rk;
+            }
+        }
+        $lastVisit = $undecided !== [] && $lastVisits !== null ? $lastVisits($undecided) : [];
+
         $rows = [];
         foreach ($keys as $key => $source) {
             $key = (string) $key;
@@ -131,12 +150,12 @@ final class Overview
                 continue;
             }
             $rk = $reportKeyOf[$key] ?? $key;
-            $recentVisits = self::sum($daily, $rk, $recentFrom, $today, 'visits', null);
+            $recentVisits = $recent[$key];
+            $p = $period[$rk] ?? ['visits' => 0, 'conversions' => 0, 'revenue' => 0.0];
             // a workspace campaign stands where its status in the workspace puts it; archived details here still win
             $phase = $w !== null && isset(self::WORKSPACE_PHASES[$w['status']]) && !$archived
                 ? self::WORKSPACE_PHASES[$w['status']]
-                : Phase::of($d, $today, $recentVisits, (int) ($links[$key] ?? 0));
-            $p = $period[$rk] ?? ['visits' => 0, 'conversions' => 0, 'revenue' => 0.0];
+                : Phase::of($d, $today, $recentVisits, $linkStates[$key] ?? [], $lastVisit[$rk] ?? null);
 
             $warnings = [];
             $start = $d['startDate'] ?? null;
@@ -153,13 +172,14 @@ final class Overview
                 'source' => $source,
                 'hasDetails' => $local !== null,
                 'activeLinks' => (int) ($links[$key] ?? 0),
-                'linkStates' => $linkStates[$key] ?? ['draft' => 0, 'live' => 0, 'ended' => 0],
+                'linkStates' => array_diff_key($linkStates[$key] ?? ['draft' => 0, 'live' => 0, 'ended' => 0], ['plannedOn' => true, 'inUse' => true]),
                 'startDate' => $start,
                 'endDate' => $d['endDate'] ?? null,
                 'notes' => $d['notes'] ?? null,
                 'period' => ['visits' => (int) $p['visits'], 'conversions' => (int) $p['conversions'], 'revenue' => round((float) $p['revenue'], 2)],
                 'recentVisits' => $recentVisits,
                 'goal' => $local !== null ? self::goal($d, $daily, $rk, $from, $today) : null,
+                'savedGoal' => $local !== null ? self::savedGoal($local) : null,
                 'warnings' => $warnings,
                 'platform' => $w === null ? null : ['id' => $w['id'], 'name' => $w['name'], 'status' => $w['status'], 'appUrl' => $w['appUrl']],
             ];
@@ -189,6 +209,20 @@ final class Overview
         $local['startDate'] = $local['startDate'] ?? $w['startsOn'];
         $local['endDate'] = $local['endDate'] ?? $w['endsOn'];
         return $local;
+    }
+
+    /** the goal as saved in the details, whether or not it counts yet */
+    private static function savedGoal(array $local): ?array
+    {
+        $metric = $local['goalMetric'] ?? 'none';
+        if ($metric === 'none') {
+            return null;
+        }
+        return [
+            'metric' => $metric,
+            'target' => isset($local['goalTarget']) ? (float) $local['goalTarget'] : null,
+            'idGoal' => isset($local['idGoal']) ? (int) $local['idGoal'] : null,
+        ];
     }
 
     /**

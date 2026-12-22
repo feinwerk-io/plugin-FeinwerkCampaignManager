@@ -14,6 +14,7 @@ use Piwik\Common;
 use Piwik\DataTable;
 use Piwik\Plugins\FeinwerkCampaignManager\Campaign\CampaignKey;
 use Piwik\Plugins\FeinwerkCampaignManager\Campaign\Numbers;
+use Piwik\Plugins\FeinwerkCampaignManager\Campaign\Overview;
 
 /**
  * Visits, conversions and revenue per campaign from Matomo's archived campaign report (Referrers.getCampaigns), never
@@ -55,6 +56,15 @@ class CampaignReports
         $wanted = $keys === null ? null : array_fill_keys(array_map('strval', $keys), true);
         $slot = $idSite . "\x1f" . $segment . "\x1f" . ($wanted === null ? '*' : implode("\x1f", array_keys($wanted)));
         $days = self::days($from, $to);
+        if ($wanted !== null) {
+            // days already read for every campaign hold these keys too
+            $all = $this->days[$idSite . "\x1f" . $segment . "\x1f*"] ?? [];
+            foreach ($days as $day) {
+                if (isset($all[$day]) && !isset($this->days[$slot][$day])) {
+                    $this->days[$slot][$day] = array_intersect_key($all[$day], $wanted);
+                }
+            }
+        }
         $missing = array_values(array_filter($days, fn(string $day): bool => !isset($this->days[$slot][$day])));
         if ($missing !== []) {
             $first = $missing[0];
@@ -79,6 +89,25 @@ class CampaignReports
         $out = [];
         foreach ($days as $day) {
             $out[$day] = $this->days[$slot][$day];
+        }
+        return $out;
+    }
+
+    /**
+     * The last day with a visit within the readable days (Overview::MAX_DAYS up to today), all visits.
+     *
+     * @param list<string> $keys report keys
+     * @return array<string, string> key => YYYY-MM-DD; a key without a visit in these days is left out
+     */
+    public function lastVisits(int $idSite, array $keys, string $today): array
+    {
+        $out = [];
+        foreach ($this->daily($idSite, Overview::addDays($today, -(Overview::MAX_DAYS - 1)), $today, '', $keys) as $day => $numbers) {
+            foreach ($numbers as $key => $one) {
+                if ($one['visits'] > 0) {
+                    $out[(string) $key] = $day;
+                }
+            }
         }
         return $out;
     }

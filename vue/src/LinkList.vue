@@ -75,7 +75,7 @@
         </template>
       </div>
 
-      <div v-else-if="page" class="fwcmp-tablewrap">
+      <div v-else-if="page">
         <div class="fwcmp-hint fwcmp-list__scope">{{ scopeText }}</div>
         <div v-if="segmentWaits" class="fwcmp-hint">{{ tr('ResultsSegmentNotProcessed') }}</div>
         <div v-if="resultsFailed" class="fwcmp-msg fwcmp-msg--warning" role="status">
@@ -84,164 +84,170 @@
             {{ tr('Retry') }}
           </button>
         </div>
-        <table v-content-table class="entityTable dataTable fwcmp-table">
-          <thead>
-            <tr>
-              <th>{{ tr('FieldCampaign') }}</th>
-              <th>{{ tr('SourceMedium') }}</th>
-              <th>{{ tr('FieldTargetUrl') }}</th>
-              <th class="fwcmp-table__num">{{ tr('Visits') }}</th>
-              <th class="fwcmp-table__num">{{ tr('Conversions') }}</th>
-              <th class="fwcmp-table__actions">{{ tr('Actions') }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            <template v-for="link in page.links" :key="link.idLink">
-            <tr :class="{ 'is-archived': link.archived }">
-              <td class="fwcmp-table__main">
-                <span class="fwcmp-table__campaign">{{ link.values.campaign }}</span>
-                <span v-if="link.archived" class="fwcmp-badge">{{ tr('StatusArchivedOne') }}</span>
-                <span
-                  v-else
-                  :class="`fwcmp-badge fwcmp-badge--${link.status}`"
-                  :title="link.liveReason ? tr(`LiveReason_${link.liveReason}`) : ''"
-                >{{ statusText(link) }}<span
-                  v-if="link.liveReason"
-                  class="fwcmp-sr-only"
-                >, {{ tr(`LiveReason_${link.liveReason}`) }}</span></span>
-                <span
-                  v-if="details(link)"
-                  class="fwcmp-table__note"
-                  :title="details(link)"
-                >{{ details(link) }}</span>
-                <span
-                  v-if="link.note"
-                  class="fwcmp-table__note"
-                  :title="link.note"
-                >{{ link.note }}</span>
-                <!-- made in Feinwerk Campaigns: its short link as a pill under the name;
-                     QR code and the link there sit with the actions -->
-                <code
-                  v-if="link.platform && link.platform.shortUrl"
-                  class="fwcmp-shortpill"
-                  :title="link.platform.shortUrl"
-                >{{ shortPill(link.platform.shortUrl) }}</code>
-                <span class="fwcmp-table__by" :title="dateTime(link.updatedAt)">
-                  {{ date(link.updatedAt) }} · {{ link.updatedBy }}
-                </span>
-              </td>
-              <td class="fwcmp-table__sm">{{ sourceMedium(link) }}</td>
-              <td class="fwcmp-table__target">
-                <span :title="link.url">{{ shortTarget(link.targetUrl) }}</span>
-              </td>
-              <td class="fwcmp-table__num">
-                <span class="fwcmp-table__numlabel">{{ tr('Visits') }}</span>
-                <template v-if="resultOf(link)">
-                  <span class="fwcmp-table__count">{{ count(link, 'visits') }}</span>
+        <!-- only the table: its scroll box reaches past the text to the edges of the card -->
+        <div class="fwcmp-tablewrap">
+          <table v-content-table class="entityTable dataTable fwcmp-table">
+            <thead>
+              <tr>
+                <th>{{ tr('FieldCampaign') }}</th>
+                <th>{{ tr('SourceMedium') }}</th>
+                <th>{{ tr('FieldTargetUrl') }}</th>
+                <th class="fwcmp-table__num">{{ tr('Visits') }}</th>
+                <th class="fwcmp-table__num">{{ tr('Conversions') }}</th>
+                <th class="fwcmp-table__actions">{{ tr('Actions') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <template v-for="link in page.links" :key="link.idLink">
+              <tr :class="{ 'is-archived': link.archived }">
+                <td class="fwcmp-table__main">
+                  <span class="fwcmp-table__campaign">{{ link.values.campaign }}</span>
                   <span
-                    v-if="basisShort(link)"
-                    class="fwcmp-table__basis"
-                    :title="basisText(link)"
-                  >{{ basisShort(link) }}<span
+                    v-if="link.archived"
+                    class="fwcmp-badge"
+                  >{{ tr('StatusArchivedOne') }}</span>
+                  <span
+                    v-else
+                    :class="`fwcmp-badge fwcmp-badge--${link.status}`"
+                    :title="link.liveReason ? tr(`LiveReason_${link.liveReason}`) : ''"
+                  >{{ statusText(link) }}<span
+                    v-if="link.liveReason"
                     class="fwcmp-sr-only"
-                  >: {{ basisText(link) }}</span></span>
-                </template>
-                <span
-                  v-else-if="resultsFailed"
-                  :title="tr('ResultsUnavailable')"
-                >-<span class="fwcmp-sr-only">{{ tr('ResultsUnavailable') }}</span></span>
-                <span v-else class="fwcmp-table__loading" aria-hidden="true">…</span>
-              </td>
-              <td class="fwcmp-table__num">
-                <span class="fwcmp-table__numlabel">{{ tr('Conversions') }}</span>
-                <span v-if="resultOf(link)" class="fwcmp-table__count">
-                  {{ count(link, 'conversions') }}
-                </span>
-                <span v-else-if="resultsFailed">-</span>
-                <span v-else class="fwcmp-table__loading" aria-hidden="true">…</span>
-              </td>
-              <td class="fwcmp-table__actions">
-                <button
-                  type="button"
-                  class="fwcmp-action"
-                  :title="copyFailed === link.idLink ? tr('CopyFailed') : copyTitle(link)"
-                  :aria-label="tr('CopyLinkOf', link.values.campaign)"
-                  @click="copy(link)"
-                >{{ copyLabel(link) }}</button>
-                <button
-                  v-if="canWrite"
-                  type="button"
-                  class="fwcmp-action"
-                  :aria-label="tr('EditLinkOf', link.values.campaign)"
-                  @click="openBuilder(link.idLink)"
-                >{{ tr('Edit') }}</button>
-                <a
-                  v-if="link.platform && link.platform.qrUrl"
-                  class="fwcmp-action fwcmp-action--icon"
-                  :href="`${link.platform.qrUrl}&format=svg`"
-                  download
-                  :title="tr('PlatformLinkQrOf', link.values.campaign)"
-                  :aria-label="tr('PlatformLinkQrOf', link.values.campaign)"
-                ><span class="icon-download" aria-hidden="true" /> QR</a>
-                <a
-                  v-if="link.platform && link.platform.appUrl"
-                  class="fwcmp-action fwcmp-action--icon"
-                  :href="link.platform.appUrl"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  :title="tr('PlatformOpenLink')"
-                  :aria-label="tr('PlatformOpenLinkOf', link.values.campaign)"
-                ><span class="icon-outlink" aria-hidden="true" /></a>
-                <button
-                  v-if="canWrite"
-                  type="button"
-                  class="fwcmp-action"
-                  :disabled="busy === link.idLink"
-                  :aria-label="archiveLabel(link)"
-                  @click="toggleArchived(link)"
-                >{{ link.archived ? tr('Restore') : tr('Archive') }}</button>
-              </td>
-            </tr>
-            <!-- after copying a draft: an offer to mark it live, confirmed,
-                 under its row, also on a phone -->
-            <tr v-if="sent && sent.idLink === link.idLink" class="fwcmp-sentrow">
-              <td colspan="7">
-                <div class="fwcmp-notice" role="status">
-                    <template v-if="!sent.confirming">
-                      {{ tr('SentHint') }} <strong>{{ sent.label }}</strong>
-                      <button
-                        type="button"
-                        class="fwcmp-linkbutton"
-                        @click="confirmSent"
-                      >{{ tr('MarkLive') }}</button>
-                      <button
-                        type="button"
-                        class="fwcmp-linkbutton"
-                        @click="sent = null"
-                      >{{ tr('Close') }}</button>
-                    </template>
-                    <template v-else>
-                      {{ tr('MarkLiveConfirm') }}
-                      <button
-                        type="button"
-                        class="btn fwci-primary"
-                        :disabled="busy === sent.idLink"
-                        @click="markLive(sent.idLink)"
-                      >{{ tr('MarkLiveYes') }}</button>
-                      <!-- the step cannot be undone: the focus goes to Cancel -->
-                      <button
-                        ref="sentCancel"
-                        type="button"
-                        class="btn btn-outline"
-                        @click="sent = null"
-                      >{{ tr('Cancel') }}</button>
-                    </template>
-      </div>
-              </td>
-            </tr>
-            </template>
-          </tbody>
-        </table>
+                  >, {{ tr(`LiveReason_${link.liveReason}`) }}</span></span>
+                  <span
+                    v-if="details(link)"
+                    class="fwcmp-table__note"
+                    :title="details(link)"
+                  >{{ details(link) }}</span>
+                  <span
+                    v-if="link.note"
+                    class="fwcmp-table__note"
+                    :title="link.note"
+                  >{{ link.note }}</span>
+                  <!-- made in Feinwerk Campaigns: its short link as a pill under the name;
+                       QR code and the link there sit with the actions -->
+                  <code
+                    v-if="link.platform && link.platform.shortUrl"
+                    class="fwcmp-shortpill"
+                    :title="link.platform.shortUrl"
+                  >{{ shortPill(link.platform.shortUrl) }}</code>
+                  <span class="fwcmp-table__by" :title="dateTime(link.updatedAt)">
+                    {{ date(link.updatedAt) }} · {{ link.updatedBy }}
+                  </span>
+                </td>
+                <td class="fwcmp-table__sm">{{ sourceMedium(link) }}</td>
+                <td class="fwcmp-table__target">
+                  <span :title="link.url">{{ shortTarget(link.targetUrl) }}</span>
+                </td>
+                <td class="fwcmp-table__num">
+                  <span class="fwcmp-table__numlabel">{{ tr('Visits') }}</span>
+                  <template v-if="resultOf(link)">
+                    <span class="fwcmp-table__count">{{ count(link, 'visits') }}</span>
+                    <span
+                      v-if="basisShort(link)"
+                      class="fwcmp-table__basis"
+                      :title="basisText(link)"
+                    >{{ basisShort(link) }}<span
+                      class="fwcmp-sr-only"
+                    >: {{ basisText(link) }}</span></span>
+                  </template>
+                  <span
+                    v-else-if="resultsFailed"
+                    :title="tr('ResultsUnavailable')"
+                  >-<span class="fwcmp-sr-only">{{ tr('ResultsUnavailable') }}</span></span>
+                  <span v-else class="fwcmp-table__loading" aria-hidden="true">…</span>
+                </td>
+                <td class="fwcmp-table__num">
+                  <span class="fwcmp-table__numlabel">{{ tr('Conversions') }}</span>
+                  <span v-if="resultOf(link)" class="fwcmp-table__count">
+                    {{ count(link, 'conversions') }}
+                  </span>
+                  <span v-else-if="resultsFailed">-</span>
+                  <span v-else class="fwcmp-table__loading" aria-hidden="true">…</span>
+                </td>
+                <td class="fwcmp-table__actions">
+                  <button
+                    type="button"
+                    class="fwcmp-action"
+                    :title="copyFailed === link.idLink ? tr('CopyFailed') : copyTitle(link)"
+                    :aria-label="tr('CopyLinkOf', link.values.campaign)"
+                    @click="copy(link)"
+                  >{{ copyLabel(link) }}</button>
+                  <button
+                    v-if="canWrite"
+                    type="button"
+                    class="fwcmp-action"
+                    :aria-label="tr('EditLinkOf', link.values.campaign)"
+                    @click="openBuilder(link.idLink)"
+                  >{{ tr('Edit') }}</button>
+                  <a
+                    v-if="link.platform && link.platform.qrUrl"
+                    class="fwcmp-action fwcmp-action--icon"
+                    :href="`${link.platform.qrUrl}&format=svg`"
+                    download
+                    :title="tr('PlatformLinkQrOf', link.values.campaign)"
+                    :aria-label="tr('PlatformLinkQrOf', link.values.campaign)"
+                  ><span class="icon-download" aria-hidden="true" /> QR</a>
+                  <a
+                    v-if="link.platform && link.platform.appUrl"
+                    class="fwcmp-action fwcmp-action--icon"
+                    :href="link.platform.appUrl"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    :title="tr('PlatformOpenLink')"
+                    :aria-label="tr('PlatformOpenLinkOf', link.values.campaign)"
+                  ><span class="icon-outlink" aria-hidden="true" /></a>
+                  <button
+                    v-if="canWrite"
+                    type="button"
+                    class="fwcmp-action"
+                    :disabled="busy === link.idLink"
+                    :aria-label="archiveLabel(link)"
+                    @click="toggleArchived(link)"
+                  >{{ link.archived ? tr('Restore') : tr('Archive') }}</button>
+                </td>
+              </tr>
+              <!-- after copying a draft: an offer to mark it live, confirmed,
+                   under its row, also on a phone -->
+              <tr v-if="sent && sent.idLink === link.idLink" class="fwcmp-sentrow">
+                <td colspan="7">
+                  <div class="fwcmp-notice" role="status">
+                      <template v-if="!sent.confirming">
+                        {{ tr('SentHint') }} <strong>{{ sent.label }}</strong>
+                        <button
+                          type="button"
+                          class="fwcmp-linkbutton"
+                          @click="confirmSent"
+                        >{{ tr('MarkLive') }}</button>
+                        <button
+                          type="button"
+                          class="fwcmp-linkbutton"
+                          @click="sent = null"
+                        >{{ tr('Close') }}</button>
+                      </template>
+                      <template v-else>
+                        {{ tr('MarkLiveConfirm') }}
+                        <button
+                          type="button"
+                          class="btn fwci-primary"
+                          :disabled="busy === sent.idLink"
+                          @click="markLive(sent.idLink)"
+                        >{{ tr('MarkLiveYes') }}</button>
+                        <!-- the step cannot be undone: the focus goes to Cancel -->
+                        <button
+                          ref="sentCancel"
+                          type="button"
+                          class="btn btn-outline"
+                          @click="sent = null"
+                        >{{ tr('Cancel') }}</button>
+                      </template>
+        </div>
+                </td>
+              </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
         <div v-if="page.total > limit" class="fwcmp-pager">
           <span>{{ tr('Showing', `${page.offset + 1}`, `${lastShown}`, `${page.total}`) }}</span>
           <button

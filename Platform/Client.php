@@ -123,7 +123,24 @@ class Client
             Answer::read($result['status'], $result['headers'], $result['body'], $result['error']);
             throw new PlatformError(PlatformError::BAD_ANSWER, $result['status']);
         }
+        if (!self::isImage($result['body'], $format)) {
+            // a proxy's page with status 200 is no QR code
+            throw new PlatformError(PlatformError::BAD_ANSWER, 200);
+        }
         return ['body' => $result['body']];
+    }
+
+    /** the file starts as its format does; an SVG may begin with a declaration or a comment, but is no web page */
+    private static function isImage(string $body, string $format): bool
+    {
+        $head = substr($body, 0, 4096);
+        return match ($format) {
+            'svg' => stripos($head, '<svg') !== false && preg_match('/<(?:!doctype\s+)?html\b/i', $head) !== 1,
+            'png' => strncmp($body, "\x89PNG\r\n\x1a\n", 8) === 0,
+            'pdf' => strncmp($body, '%PDF-', 5) === 0,
+            'eps' => strncmp($body, '%!PS', 4) === 0 || strncmp($body, "\xC5\xD0\xD3\xC6", 4) === 0,
+            default => false,
+        };
     }
 
     /** revokes the token on the platform (DELETE /connection) */

@@ -329,6 +329,24 @@ select.fwcmp-input option {
   overflow-x: auto;
 }
 
+// in a card Matomo's tables reach 20px past the text on both sides: here the scroll box does, and the table fills it
+// (otherwise every table would be 20px wider than its box)
+.card > .card-content .fwcmp-tablewrap {
+  max-width: none;
+  margin: 0 -20px;
+
+  > .card-table {
+    width: 100%;
+    margin-right: 0;
+    margin-left: 0;
+  }
+
+  > .contentTableWrapper {
+    width: 100%;
+    margin-left: 0;
+  }
+}
+
 .fwcmp-table {
   width: 100%;
 
@@ -821,7 +839,7 @@ table.fwcmp-table th.fwcmp-table__actions {
 }
 
 .fwcmp-overview__archived {
-  margin: 0 0 8px;
+  margin: 24px 0 8px;
   font-size: 13px;
 
   .fwcmp-linkbutton {
@@ -939,7 +957,7 @@ table.fwcmp-table th.fwcmp-table__actions {
     overflow-x: visible;
   }
 
-  // Matomo's card-table keeps its width (100% + 40px) and its -20px margin; the rows take the 20px back as padding
+  // the table reaches 20px past the text on both sides; the rows take the 20px back as padding
   .fwcmp-list table.fwcmp-table.entityTable {
     display: block;
   }
@@ -1096,11 +1114,12 @@ table.fwcmp-table th.fwcmp-table__actions {
   color: var(--fwcmp-text-light);
 }
 
+// the scope and the segment note above the tiles keep their distance
 .fwcmp-quality__tiles {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
-  margin: 0 0 24px;
+  margin: 12px 0 24px;
 
   dd {
     margin: 0;
@@ -1172,10 +1191,6 @@ table.fwcmp-table th.fwcmp-table__actions {
 .fwcmp-pages nav.fwcmp-crumbs a {
   color: var(--fwcmp-accent);
   text-decoration: underline;
-}
-
-.fwcmp-pages__table .fwcmp-card__value {
-  margin-left: 6px;
 }
 
 .fwcmp-campaign__head {
@@ -1279,6 +1294,10 @@ table.fwcmp-table th.fwcmp-table__actions {
 .fwcmp-campaign__analyse {
   margin: 0;
   padding: 0 0 0 18px;
+
+  li + li {
+    margin-top: 8px;
+  }
 }
 
 // the summary replaces the tabs while it is open
@@ -1297,6 +1316,7 @@ table.fwcmp-table th.fwcmp-table__actions {
 
 .fwcmp-summary__bar {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   margin: 0 0 16px;
 }
@@ -1318,27 +1338,26 @@ table.fwcmp-table th.fwcmp-table__actions {
 
 // the campaign table and the tables of a campaign page stack on narrow screens: one block per row, each value with its
 // column name (the header row is hidden there)
-// the campaign tables stack up to 900 px: below that their columns (with revenue and the short link) no longer fit
-//
-@media (max-width: 900px) {
-  .fwcmp-pages table.fwcmp-table.entityTable,
-  .fwcmp-pages table.fwcmp-table.entityTable tbody {
+.fwcmp-stacked() {
+  display: block;
+
+  tbody {
     display: block;
   }
 
-  .fwcmp-pages table.fwcmp-table.entityTable thead {
+  thead {
     display: none;
   }
 
-  .fwcmp-pages table.fwcmp-table.entityTable tbody tr {
+  tbody tr {
     display: block;
     padding: 10px 20px;
     border-bottom: 1px solid var(--fwcmp-border);
   }
 
-  .fwcmp-pages table.fwcmp-table.entityTable tbody tr td,
-  .fwcmp-pages table.fwcmp-table.entityTable tbody tr td.fwcmp-table__num,
-  .fwcmp-pages table.fwcmp-table.entityTable tbody tr td.fwcmp-table__actions {
+  tbody tr td,
+  tbody tr td.fwcmp-table__num,
+  tbody tr td.fwcmp-table__actions {
     display: flex;
     justify-content: space-between;
     gap: 12px;
@@ -1348,18 +1367,66 @@ table.fwcmp-table th.fwcmp-table__actions {
     white-space: normal;
   }
 
-  .fwcmp-pages table.fwcmp-table.entityTable tbody tr td::before {
+  tbody tr td::before {
     content: attr(data-label);
     flex: none;
     color: var(--fwcmp-text-light);
   }
 
-  .fwcmp-pages table.fwcmp-table.entityTable tbody tr td:empty {
+  tbody tr td:empty {
     display: none;
   }
 
-  .fwcmp-pages .fwcmp-table__value {
+  .fwcmp-table__value,
+  .fwcmp-table__mainvalue {
     text-align: right;
+  }
+}
+
+@media (max-width: 900px) {
+  .fwcmp-pages table.fwcmp-table.entityTable {
+    .fwcmp-stacked();
+  }
+}
+
+// the campaign table has more columns (goal, links, actions) and stacks earlier; there the values stay near their names
+@media (min-width: 901px) and (max-width: 1240px) {
+  .fwcmp-pages table.fwcmp-pages__table.entityTable {
+    .fwcmp-stacked();
+
+    tbody tr td,
+    tbody tr td.fwcmp-table__num,
+    tbody tr td.fwcmp-table__actions {
+      justify-content: flex-start;
+    }
+
+    tbody tr td::before {
+      width: 170px;
+    }
+
+    .fwcmp-table__mainvalue {
+      text-align: left;
+    }
+  }
+}
+
+// up to 1400 px the columns of the campaign table stand closer, so all of them fit beside Matomo's menu; the outer cells
+// keep their distance to the card's edge
+@media (min-width: 1241px) and (max-width: 1400px) {
+  .fwcmp-pages table.fwcmp-pages__table.entityTable tr th:not(:first-child),
+  .fwcmp-pages table.fwcmp-pages__table.entityTable tr td:not(:first-child) {
+    padding-left: 6px !important;
+  }
+
+  .fwcmp-pages table.fwcmp-pages__table.entityTable tr th:not(:last-child),
+  .fwcmp-pages table.fwcmp-pages__table.entityTable tr td:not(:last-child) {
+    padding-right: 6px !important;
+  }
+
+  // a text column after a number: more room, or "5.120 € 30 %" reads as one value
+  .fwcmp-pages table.fwcmp-pages__table.entityTable tr th.fwcmp-table__num + th:not(.fwcmp-table__num):not(:last-child),
+  .fwcmp-pages table.fwcmp-pages__table.entityTable tr td.fwcmp-table__num + td:not(.fwcmp-table__num):not(:last-child) {
+    padding-left: 16px !important;
   }
 }
 
@@ -1586,7 +1653,8 @@ table.fwcmp-table th.fwcmp-table__actions {
 // filled buttons with long labels ("Mit Feinwerk Campaigns verbinden", "In Feinwerk Campaigns erstellen") wrap inside the
 // button at phone width instead of running out of it (Matomo 5 gives .btn a fixed height of 36px)
 .fwcmp-platform .btn,
-.fwcmp-builder .btn {
+.fwcmp-builder .btn,
+.fwcmp-summary__bar .btn {
   height: auto;
   min-height: 36px;
   padding: 9px 16px;
@@ -1608,6 +1676,11 @@ table.fwcmp-table th.fwcmp-table__actions {
 
 .fwcmp-applink .icon-outlink {
   margin-left: 2px;
+  font-size: 10px;
+}
+
+.fwcmp-menu__item .icon-outlink {
+  margin-left: 4px;
   font-size: 10px;
 }
 
@@ -1877,6 +1950,11 @@ table.fwcmp-table th.fwcmp-table__actions {
 .fwcmp-pages__table .fwcmp-card__value {
   display: inline-block;
   white-space: nowrap;
+}
+
+// the gap belongs to the name, so a value on its own line starts where the name does
+.fwcmp-pages__table .fwcmp-table__campaign {
+  margin-right: 6px;
 }
 
 // stacked rows on narrow screens: a long value may wrap rather than leave the row

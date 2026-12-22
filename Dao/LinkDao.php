@@ -303,13 +303,14 @@ class LinkDao
      * Campaign and status columns of the website's active links (the newest KNOWN_VALUES_ROWS), to count link states per
      * campaign.
      *
-     * @return list<array{campaign: string, live_at: ?string, start_date: ?string, end_date: ?string}>
+     * @return list<array{campaign: string, live_at: ?string, live_since: ?string, start_date: ?string, end_date: ?string,
+     *         created_at: string}>
      */
     public function statusValues(int $idSite): array
     {
         return Db::fetchAll(
             sprintf(
-                'SELECT campaign, live_at, start_date, end_date FROM %s WHERE idsite = ? AND archived_at IS NULL ORDER BY updated_at DESC LIMIT %d',
+                'SELECT campaign, live_at, live_since, start_date, end_date, created_at FROM %s WHERE idsite = ? AND archived_at IS NULL ORDER BY updated_at DESC LIMIT %d',
                 self::tableName(),
                 self::KNOWN_VALUES_ROWS
             ),

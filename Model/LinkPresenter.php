@@ -76,7 +76,7 @@ class LinkPresenter
     }
 
     /** the website's day the link went live; for a link live only by its start date so far, that date */
-    private static function liveSince(array $row, string $status): ?string
+    public static function liveSince(array $row, string $status): ?string
     {
         if (($row['live_since'] ?? null) !== null) {
             return (string) $row['live_since'];

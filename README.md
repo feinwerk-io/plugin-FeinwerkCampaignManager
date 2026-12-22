@@ -96,8 +96,12 @@ campaign details, and the recommended free plugin Marketing Campaigns Reporting.
 the recommendation stays, as one line, until the plugin is active.
 
 The phase: a start date in the future means in preparation, an end date in the past ended, a start date otherwise
-running. Without a start date a campaign runs when it had visits in the last 30 days, and is in preparation when it
-has saved links but no visits yet.
+running. Without a start date a campaign runs when it had visits in the last 30 days. It is in preparation while a link's
+first day of use is still to come, a draft link is from the last three months (92 days) or a link went live in the last 30
+days, as long as there were no visits since that link's first day of use (without one: since the day it was saved). The
+same holds for details saved in these 92 days, as long as there were no visits in them at all and no link went live. With
+an end date still to come it runs once a live link has reached its first day of use or the campaign had visits, and is in preparation until
+then. Otherwise it has ended. The phase is the same whatever period or segment is selected.
 
 ### A campaign's page
 
@@ -108,7 +112,9 @@ its first visit, to its end or today, at most 92 days), whatever period is selec
   with their status.
 - **Progress:** visits, conversions and revenue against the goal, the share of the time passed, warnings (no visit
   since the start, a live link with a link ID of its own quiet for 5 days), Matomo's own evolution graph of the campaign (of Marketing Campaigns Reporting's campaign report while that plugin is active) and
-  the numbers per link.
+  the campaign's links, with numbers per link where Matomo counts them apart (by a link ID with Marketing Campaigns
+  Reporting, or by their own keyword). Where it counts only the whole campaign, the page says why instead of repeating
+  the campaign's total for each link.
 - **Result:** reached, exceeded or missed (or an interim result while it runs), the best and the weakest link where
   links are counted by a link ID of their own, notes and learnings, and links into Matomo's visitor log with the campaign as
   segment (and into devices, pages and goals where Matomo archives segments on request).
@@ -250,6 +256,8 @@ name and addresses). After the confirmation your Matomo server keeps the connect
 table, never in the browser) and calls the platform with it only: for the connection's status, the workspace's websites,
 naming convention (with its channels and ad platforms) and campaigns, to create campaigns and links with short links and
 QR codes, and to download QR codes.
+When the platform has ended the connection, your Matomo asks at most once a day whether it works again, until a super
+user disconnects.
 No visitor data and no Matomo access token go to the platform. What the platform keeps is described in its privacy
 policy (section on the Matomo plugin).
 

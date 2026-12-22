@@ -16,7 +16,7 @@ All visits, conversions and revenue come from Matomo's own campaign report and, 
 
 __Do I need the Marketing Campaigns Reporting plugin?__
 
-No, Campaign Manager works without it. With that free plugin, Matomo also stores source, medium, content, group, placement and a link ID, so each saved link is counted on its own. Without it the links of a campaign share their numbers, which is why the overview recommends the plugin.
+No, Campaign Manager works without it. With that free plugin, Matomo also stores source, medium, content, group, placement and a link ID, so each saved link is counted on its own. Without it the links of a campaign share their numbers, which is why the overview recommends the plugin. Links get their link ID when you save them while the plugin is active; to count an older link on its own, enter a link ID in the link builder and save it as a new link.
 
 __Can I adapt the channels in the link builder?__
 

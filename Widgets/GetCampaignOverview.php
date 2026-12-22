@@ -53,6 +53,8 @@ class GetCampaignOverview extends Widget
             'siteName' => Common::unsanitizeInputValue((string) Site::getNameFor($idSite)),
             // the report of a campaign page's evolution graph (Marketing Campaigns Reporting replaces Matomo's own)
             'evolutionApiMethod' => StaticContainer::get(InstanceContext::class)->evolutionApiMethod(),
+            // with Marketing Campaigns Reporting a campaign page has numbers for links with a link ID of their own
+            'mcrActive' => StaticContainer::get(InstanceContext::class)->isMcrActive(),
             // segmented reports (devices, pages, goals) only where Matomo archives a segment on request
             'segmentReports' => StaticContainer::get(InstanceContext::class)->segmentReportsOnRequest(),
             'feedback' => FeedbackSettings::forPage(),

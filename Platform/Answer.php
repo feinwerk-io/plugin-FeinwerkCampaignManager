@@ -36,8 +36,14 @@ final class Answer
         }
         $data = is_array($data) ? $data : [];
         // without a body (Matomo's socket and fopen clients drop it for 4xx) the code may come as a header
-        $error = is_string($data['error'] ?? null) && $data['error'] !== '' ? $data['error']
-            : (self::header($headers, 'x-feinwerk-error') ?? self::byStatus($status));
+        $named = is_string($data['error'] ?? null) && $data['error'] !== '' ? $data['error']
+            : self::header($headers, 'x-feinwerk-error');
+        // a 401 ends the connection for good, so it must be the platform's own: it names every error in the body and in
+        // the header, a proxy's or firewall's page does neither. Only the status alone (socket client) is taken as it is
+        if ($named === null && $status === 401 && ($body !== '' || $headers !== [])) {
+            throw new PlatformError(PlatformError::BAD_ANSWER, $status);
+        }
+        $error = $named ?? self::byStatus($status);
         $fields = [];
         foreach (is_array($data['fields'] ?? null) ? $data['fields'] : [] as $field => $messages) {
             $fields[(string) $field] = array_values(array_map('strval', (array) $messages));

@@ -38,8 +38,14 @@
           role="menuitem"
           tabindex="-1"
           :href="item.href"
-          @click="close(false)"
-        >{{ item.label }}</a>
+          :target="item.external ? '_blank' : undefined"
+          :rel="item.external ? 'noopener noreferrer' : undefined"
+          @click="close(!!item.external)"
+        >{{ item.label }}<span
+          v-if="item.external"
+          class="icon-outlink"
+          aria-hidden="true"
+        /></a>
         <button
           v-else
           type="button"
@@ -61,6 +67,8 @@ export interface ActionMenuItem {
   label: string;
   /** a link instead of an action */
   href?: string;
+  /** the link leaves Matomo: it opens in a new tab */
+  external?: boolean;
 }
 
 /** where a floating list sits in the window, in pixels */
@@ -135,8 +143,11 @@ export default defineComponent({
         this.place = { ...this.place, top: Math.max(8, box.top - 4 - height) };
       }
     },
+    /** a scroll or resize: the focus goes back to the button only when it was in the list */
     closeQuietly() {
-      this.close(false);
+      const list = this.$refs.list as HTMLElement | undefined;
+      const focused = !!list && list.contains(document.activeElement);
+      this.close(focused);
     },
     unlisten() {
       document.removeEventListener('mousedown', this.outside, true);
@@ -149,7 +160,7 @@ export default defineComponent({
       if (focusToggle) {
         const toggle = this.$refs.toggle as HTMLElement | undefined;
         if (toggle) {
-          toggle.focus();
+          toggle.focus({ preventScroll: this.floating });
         }
       }
     },

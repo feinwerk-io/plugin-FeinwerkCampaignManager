@@ -18,6 +18,8 @@
       :can-write="canWrite"
       :evolution-api-method="evolutionApiMethod"
       :segment-reports="segmentReports"
+      :mcr-active="mcrActive"
+      :marketplace-url="marketplaceUrl"
       :currency="currency"
       :site-name="siteName"
       :feedback="feedback"
@@ -264,6 +266,9 @@
                 {{ tr('GoalPartial', day(row.goal.from)) }}
               </div>
             </div>
+            <div v-else-if="goalSet(row)" class="fwcmp-goal__label">
+              {{ goalLine(row) }}
+            </div>
             <div
               v-for="w in row.warnings"
               :key="w"
@@ -318,11 +323,11 @@
         >{{ tr('ShowAllCount', `${group.rows.length}`) }}</button>
       </section>
 
-      <p class="fwcmp-overview__archived">
+      <div class="fwcmp-overview__archived">
         <button type="button" class="fwcmp-linkbutton" @click="toggleShowArchived">
           {{ showArchived ? tr('ShowActiveCampaigns') : tr('ShowArchivedCampaigns') }}
         </button>
-      </p>
+      </div>
 
       <CampaignDetailsPanel
         :open="panelOpen"
@@ -373,6 +378,7 @@ import CampaignTable from './CampaignTable.vue';
 import SegmentedSwitch, { SegmentedOption } from './SegmentedSwitch.vue';
 import FeedbackBar, { FeedbackSettings } from './FeedbackBar.vue';
 import PromoLine, { PromoVariables } from './PromoLine.vue';
+import { goalPercent, goalSetLine, goalSetText } from './goal';
 import plainText from './plainText';
 import { startUrl, statusKey } from './workspaceStatus';
 import scopeText from './scope';
@@ -424,6 +430,8 @@ export default defineComponent({
     currency: { type: String, default: '' },
     /** Matomo's Marketplace for super users ('' for everyone else or when it is off) */
     marketplaceUrl: { type: String, default: '' },
+    /** Marketing Campaigns Reporting is active: a campaign page can count links with a link ID */
+    mcrActive: { type: Boolean, default: false },
     /** the campaign page's evolution graph (MarketingCampaignsReporting.getName while active) */
     evolutionApiMethod: { type: String, default: 'Referrers.getCampaigns' },
     /** Matomo archives a segment on request: a campaign page then links segmented reports */
@@ -604,7 +612,9 @@ export default defineComponent({
       ([['live', 'Live'], ['draft', 'Draft'], ['ended', 'Ended']] as const).forEach(([key, name]) => {
         const n = states[key];
         if (n > 0) {
-          parts.push(n === 1 ? this.tr(`LinkState${name}One`) : this.tr(`LinkState${name}Many`, `${n}`));
+          const part = n === 1 ? this.tr(`LinkState${name}One`) : this.tr(`LinkState${name}Many`, `${n}`);
+          // the number stays with its word at the end of a line
+          parts.push(part.replace(/ /g, '\u00a0'));
         }
       });
       return parts.length ? this.tr('LinkStatesSummary', count, parts.join(', ')) : count;
@@ -699,7 +709,14 @@ export default defineComponent({
       return this.tr('NoDates');
     },
     percent(row: CampaignRow): number {
-      return row.goal && row.goal.progress !== null ? Math.round(row.goal.progress * 100) : 0;
+      return goalPercent(row.goal);
+    },
+    /** the saved goal while it has no progress yet, and why */
+    goalSet(row: CampaignRow): string {
+      return goalSetText(row, this);
+    },
+    goalLine(row: CampaignRow): string {
+      return goalSetLine(row, this);
     },
     goalText(row: CampaignRow): string {
       if (!row.goal) {

@@ -402,6 +402,8 @@ export interface CampaignRow {
   period: { visits: number, conversions: number, revenue: number };
   recentVisits: number;
   goal: CampaignGoal | null;
+  /** the goal as saved, also while it has no progress (start to come or missing) */
+  savedGoal: { metric: GoalMetric, target: number | null, idGoal: number | null } | null;
   warnings: string[];
   /** while connected: the workspace campaign with this value */
   platform: { id: string, name: string, status: string, appUrl: string | null } | null;

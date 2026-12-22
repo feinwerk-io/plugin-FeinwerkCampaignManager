@@ -1,5 +1,27 @@
 # Changelog
 
+## 5.6.1
+
+- Campaign page: where Matomo counts only the whole campaign and none of its links apart, the page lists the links and
+  says why there are no numbers per link, instead of repeating the campaign's total for each of them. Without the free
+  plugin Marketing Campaigns Reporting it links to the plugin in the Marketplace (super users).
+- Campaign details: the goal of a campaign that has not started yet, or has no start date, is shown and kept. Until now
+  the form opened without it, and saving any other change cleared the goal.
+- Campaigns without dates: a newly planned one is in preparation (not ended), and one that nobody has visited for
+  30 days has ended, also with links never marked live (it went back to "in preparation").
+- Goals just missed read 99 % and "Goal missed", no longer 100 % and "Goal reached".
+- Connection to Feinwerk Campaigns: an error page of a proxy or firewall (HTTP 401) no longer ends the connection for
+  good; it works again as soon as the platform can be reached. Disconnecting behind such a page says that Feinwerk
+  Campaigns did not confirm it. A connection an older version gave up for this reason is checked again once a day.
+- QR code download: a proxy's page is no longer saved as a QR code file.
+- Campaign table: a campaign of the connected Feinwerk Campaigns workspace that is not live yet can be started from its
+  row menu, as from its card.
+- Campaign table: all columns and the row menu fit the card on laptops (it was cut off below about 1300 pixels in German
+  and French), and below 1240 pixels each campaign is one block instead of a table that scrolls sideways.
+- Smaller fixes: a row menu closed by scrolling gives the focus back to its button, a link's channel and content stay
+  together on narrow screens, more room between the analyse links and above the data quality tiles, the
+  buttons of the summary to print keep their whole label on phones.
+
 ## 5.6.0
 
 - One Campaigns page: the overview shows the campaigns as cards by phase or, with one switch, as a sortable table, and
