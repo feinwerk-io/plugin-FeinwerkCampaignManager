@@ -40,7 +40,7 @@
       </div>
 
       <ActivityIndicator :loading="loading" />
-      <Alert v-if="actionError" severity="danger">{{ actionError }}</Alert>
+      <Alert v-if="actionError" severity="danger" role="alert">{{ actionError }}</Alert>
       <div v-if="notice" class="fwcmp-notice" role="status">
         {{ notice.text }}
         <button
@@ -76,9 +76,42 @@
       </div>
 
       <div v-else-if="page">
-        <div class="fwcmp-hint fwcmp-list__scope">{{ scopeText }}</div>
-        <div v-if="segmentWaits" class="fwcmp-hint">{{ tr('ResultsSegmentNotProcessed') }}</div>
-        <div v-if="resultsFailed" class="fwcmp-msg fwcmp-msg--warning" role="status">
+        <!-- without a number in the list there is no period to name -->
+        <div v-if="countsLinks" class="fwcmp-hint fwcmp-list__scope">{{ scopeText }}</div>
+        <div v-if="countsLinks && segmentWaits" class="fwcmp-hint">
+          {{ tr('ResultsSegmentNotProcessed') }}
+        </div>
+        <!-- as on a campaign's page: the campaign's total next to one link would read as the link's
+          own number, so there is none. No number at all: first where the visits are, then how
+          links get numbers -->
+        <template v-if="!countsLinks">
+          <div class="fwcmp-hint">
+            {{ tr('ListCountedAtCampaign') }}
+            <a :href="overviewUrl">{{ tr('CampaignsOverview') }}</a>,
+            <a :href="campaignReportUrl">{{ tr('MatomoCampaignReport') }}</a>
+          </div>
+          <div class="fwcmp-hint fwcmp-list__perlink">
+            {{ newLinksText }}
+            <a
+              v-if="!mcrActive && marketplaceUrl"
+              :href="marketplaceUrl"
+            >{{ tr('ChecklistMcrAction') }}</a>
+          </div>
+        </template>
+        <PerLinkHint
+          v-else-if="linksWithout"
+          class="fwcmp-list__perlink"
+          :mcr-active="mcrActive"
+          :marketplace-url="marketplaceUrl"
+          :without="linksWithout"
+          :total="page.links.length"
+          :paged="page.total > page.links.length"
+        />
+        <div
+          v-if="resultsFailed"
+          class="fwcmp-msg fwcmp-msg--warning fwcmp-list__failed"
+          role="status"
+        >
           {{ tr('ResultsUnavailable') }}
           <button type="button" class="btn btn-outline" @click="retryResults">
             {{ tr('Retry') }}
@@ -92,8 +125,10 @@
                 <th>{{ tr('FieldCampaign') }}</th>
                 <th>{{ tr('SourceMedium') }}</th>
                 <th>{{ tr('FieldTargetUrl') }}</th>
-                <th class="fwcmp-table__num">{{ tr('Visits') }}</th>
-                <th class="fwcmp-table__num">{{ tr('Conversions') }}</th>
+                <template v-if="countsLinks">
+                  <th class="fwcmp-table__num">{{ tr('Visits') }}</th>
+                  <th class="fwcmp-table__num">{{ tr('Conversions') }}</th>
+                </template>
                 <th class="fwcmp-table__actions">{{ tr('Actions') }}</th>
               </tr>
             </thead>
@@ -101,7 +136,11 @@
               <template v-for="link in page.links" :key="link.idLink">
               <tr :class="{ 'is-archived': link.archived }">
                 <td class="fwcmp-table__main">
-                  <span class="fwcmp-table__campaign">{{ link.values.campaign }}</span>
+                  <!-- the campaign's own numbers are one click away -->
+                  <a
+                    class="fwcmp-table__campaign"
+                    :href="campaignPageUrl(link.values.campaign)"
+                  >{{ link.values.campaign }}</a>
                   <span
                     v-if="link.archived"
                     class="fwcmp-badge"
@@ -139,9 +178,14 @@
                 <td class="fwcmp-table__target">
                   <span :title="link.url">{{ shortTarget(link.targetUrl) }}</span>
                 </td>
-                <td class="fwcmp-table__num">
+                <template v-if="countsLinks">
+                <td class="fwcmp-table__num" :class="{ 'is-none': campaignOnly(link) }">
                   <span class="fwcmp-table__numlabel">{{ tr('Visits') }}</span>
-                  <template v-if="resultOf(link)">
+                  <!-- counted only with the campaign: the line above says why -->
+                  <template v-if="campaignOnly(link)"><span aria-hidden="true">-</span><span
+                    class="fwcmp-sr-only"
+                  >{{ tr('LastVisitNotPerLink') }}</span></template>
+                  <template v-else-if="resultOf(link)">
                     <span class="fwcmp-table__count">{{ count(link, 'visits') }}</span>
                     <span
                       v-if="basisShort(link)"
@@ -157,14 +201,18 @@
                   >-<span class="fwcmp-sr-only">{{ tr('ResultsUnavailable') }}</span></span>
                   <span v-else class="fwcmp-table__loading" aria-hidden="true">…</span>
                 </td>
-                <td class="fwcmp-table__num">
+                <td class="fwcmp-table__num" :class="{ 'is-none': campaignOnly(link) }">
                   <span class="fwcmp-table__numlabel">{{ tr('Conversions') }}</span>
-                  <span v-if="resultOf(link)" class="fwcmp-table__count">
+                  <template v-if="campaignOnly(link)"><span aria-hidden="true">-</span><span
+                    class="fwcmp-sr-only"
+                  >{{ tr('LastVisitNotPerLink') }}</span></template>
+                  <span v-else-if="resultOf(link)" class="fwcmp-table__count">
                     {{ count(link, 'conversions') }}
                   </span>
                   <span v-else-if="resultsFailed">-</span>
                   <span v-else class="fwcmp-table__loading" aria-hidden="true">…</span>
                 </td>
+                </template>
                 <td class="fwcmp-table__actions">
                   <button
                     type="button"
@@ -263,7 +311,7 @@
             @click="goTo(page.offset + limit)"
           >{{ tr('Next') }}</button>
         </div>
-        <div class="fwcmp-hint">
+        <div v-if="countsLinks" class="fwcmp-hint">
           {{ tr('ResultsWhere') }}
           <a :href="overviewUrl">{{ tr('CampaignsOverview') }}</a>,
           <a :href="campaignReportUrl">{{ tr('MatomoCampaignReport') }}</a>
@@ -303,8 +351,11 @@ import {
   LinkPage,
   LinkResult,
 } from './api';
+import { campaignPageUrl } from './campaignPage';
 import copyText from './clipboard';
+import countedWithCampaign from './linkBasis';
 import FeedbackBar, { FeedbackSettings } from './FeedbackBar.vue';
+import PerLinkHint from './PerLinkHint.vue';
 import PromoLine, { PromoVariables } from './PromoLine.vue';
 import plainText from './plainText';
 import scopeText from './scope';
@@ -318,6 +369,8 @@ function lang(): string | undefined {
 const LIMIT = 50;
 
 interface State {
+  /** a newer load of this page wins over a slower older one */
+  loads: number;
   search: string;
   status: string;
   page: LinkPage | null;
@@ -336,15 +389,16 @@ interface State {
   resultsFailed: boolean;
 }
 
-/** a newer load wins over a slower older one */
-let loadCount = 0;
-
 export default defineComponent({
   props: {
     idSite: { type: Number, required: true },
     canWrite: { type: Boolean, default: false },
     /** whether Matomo archives a segment on request; otherwise its numbers wait for archiving */
     segmentReports: { type: Boolean, default: false },
+    /** Marketing Campaigns Reporting is active: it counts links with a link ID one by one */
+    mcrActive: { type: Boolean, default: false },
+    /** its page in Matomo's Marketplace for super users ('' for everyone else) */
+    marketplaceUrl: { type: String, default: '' },
     /** the feedback row at the end of the page (Feinwerk kit); null in Widgetize embeds */
     feedback: { type: Object as PropType<FeedbackSettings | null>, default: null },
     /** the kit's tip line after the feedback row (Promo\PromoLine); null: none */
@@ -354,6 +408,7 @@ export default defineComponent({
     ActivityIndicator,
     Alert,
     FeedbackBar,
+    PerLinkHint,
     PromoLine,
   },
   directives: {
@@ -363,6 +418,7 @@ export default defineComponent({
     const hash = MatomoUrl.hashParsed.value;
     const status = `${hash.status || ''}`;
     return {
+      loads: 0,
       // kept in the hash, so a link (data quality page) or a reload opens the same list
       search: typeof hash.search === 'string' ? hash.search : '',
       status: ['active', 'archived', 'all'].includes(status) ? status : 'active',
@@ -422,6 +478,23 @@ export default defineComponent({
     scopeText(): string {
       return scopeText(this.tr);
     },
+    /** links of the page shown that Matomo counts only with the whole campaign */
+    linksWithout(): number {
+      return this.page ? this.page.links.filter((l) => this.campaignOnly(l)).length : 0;
+    },
+    /** at least one link of the page shown is counted apart from its campaign */
+    countsLinks(): boolean {
+      return !!this.page && this.linksWithout < this.page.links.length;
+    },
+    /** how links get numbers of their own: links saved from now on, not the ones listed */
+    newLinksText(): string {
+      if (this.mcrActive) {
+        return this.tr('ListNewLinksIds');
+      }
+      return this.marketplaceUrl
+        ? this.tr('ListNewLinksPlugin')
+        : `${this.tr('ListNewLinksPlugin')} ${this.tr('ChecklistMcrAskSuperUser')}`;
+    },
     /** no link at all yet (not a search without hits): the empty state alone, no toolbar */
     nothingYet(): boolean {
       return !!this.page && this.page.total === 0 && this.search === '' && this.status === 'active'
@@ -432,6 +505,15 @@ export default defineComponent({
     },
   },
   methods: {
+    campaignPageUrl,
+    /**
+     * Matomo counts the link only with its whole campaign. Known from its values, as on the
+     * server, so the columns stand before the numbers arrive.
+     */
+    campaignOnly(link: Link): boolean {
+      const result = this.resultOf(link);
+      return result ? result.basis === 'campaign' : countedWithCampaign(link, this.mcrActive);
+    },
     resetFilters() {
       this.search = '';
       this.status = 'active';
@@ -451,12 +533,12 @@ export default defineComponent({
       if (typeof offset === 'number') {
         from = offset;
       }
-      loadCount += 1;
-      const current = loadCount;
+      this.loads += 1;
+      const current = this.loads;
       this.results = null;
       this.resultsFailed = false;
       fetchLinks(this.idSite, this.status, this.search, LIMIT, Math.max(0, from)).then((page) => {
-        if (current !== loadCount) {
+        if (current !== this.loads) {
           return;
         }
         // the last page emptied (its last link archived here or elsewhere): show the page left
@@ -468,18 +550,19 @@ export default defineComponent({
         this.page = page;
         this.loadResults(current, page);
       }).catch((e: Error) => {
-        if (current === loadCount) {
+        if (current === this.loads) {
           this.error = e && e.message ? plainText(e.message) : this.tr('LoadFailed');
         }
       }).finally(() => {
-        if (current === loadCount) {
+        if (current === this.loads) {
           this.loading = false;
         }
       });
     },
     /** the numbers come after the rows and fail soft: a dash, no error box */
     loadResults(current: number, page: LinkPage) {
-      if (page.links.length === 0) {
+      // nothing to ask for where Matomo counts no link of the page apart
+      if (!page.links.some((l) => !countedWithCampaign(l, this.mcrActive))) {
         return;
       }
       const url = MatomoUrl.parsed.value;
@@ -493,14 +576,14 @@ export default defineComponent({
         LIMIT,
         page.offset,
       ).then((rows) => {
-        if (current !== loadCount) {
+        if (current !== this.loads) {
           return;
         }
         const byLink: Record<number, LinkResult> = {};
         rows.forEach((r) => { byLink[r.idLink] = r; });
         this.results = byLink;
       }).catch(() => {
-        if (current === loadCount) {
+        if (current === this.loads) {
           this.resultsFailed = true;
         }
       });
@@ -511,7 +594,7 @@ export default defineComponent({
         return;
       }
       this.resultsFailed = false;
-      this.loadResults(loadCount, this.page);
+      this.loadResults(this.loads, this.page);
     },
     resultOf(link: Link): LinkResult | null {
       return this.results ? this.results[link.idLink] || null : null;

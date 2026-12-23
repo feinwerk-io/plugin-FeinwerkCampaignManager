@@ -81,6 +81,11 @@
                   >Feinwerk Campaigns<span class="icon-outlink" aria-hidden="true" /></a>
                   <span v-if="row.spellings.length" class="fwcmp-table__note fwcmp-spellings">
                     {{ countsAlso(row.spellings, tr) }}
+                    <a
+                      v-if="canWrite"
+                      :href="qualityUrl(row.spellings[0])"
+                      :aria-label="tr('LabelValue', tr('SpellingsChange'), label(row))"
+                    >{{ tr('SpellingsChange') }}</a>
                   </span>
                 </span>
               </td>
@@ -151,7 +156,7 @@ import ActionMenu, { ActionMenuItem } from './ActionMenu.vue';
 import { CampaignRow } from './api';
 import { campaignPageUrl, tableSort } from './campaignPage';
 import { goalPercent, goalSetText } from './goal';
-import { countsAlso } from './spellings';
+import { countsAlso, qualityUrl } from './spellings';
 import shortDay from './shortDay';
 import { startUrl, statusKey } from './workspaceStatus';
 
@@ -254,6 +259,7 @@ export default defineComponent({
   methods: {
     statusKey,
     countsAlso,
+    qualityUrl,
     ariaSort(key: string): 'ascending' | 'descending' | undefined {
       if (this.sortKey !== key) {
         return undefined;

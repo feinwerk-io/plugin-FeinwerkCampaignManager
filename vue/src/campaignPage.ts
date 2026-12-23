@@ -13,6 +13,8 @@ export const CATEGORY = 'FeinwerkCampaignManager_Campaigns';
 export const OVERVIEW = 'FeinwerkCampaignManager_Overview';
 /** the view of the campaign list in the hash; cards when it is missing */
 export const VIEW_PARAM = 'campaignsView';
+/** Data quality: the spelling whose card the page opens at. Other plugins link with this name. */
+export const VALUE_PARAM = 'qualityValue';
 /** the last view chosen in this browser, for a visit without the hash parameter */
 export const VIEW_STORAGE_KEY = 'fwcmp-campaigns-view';
 
@@ -27,6 +29,23 @@ export function campaignPageUrl(campaign: string): string {
     campaignPage: campaign || null,
     campaignTab: null,
   })}`;
+}
+
+/**
+ * The spelling the address names, or ''. It leaves the address with that, without a step in the
+ * browser's history: Matomo's selectors for period, segment and website keep every parameter, and
+ * the page would jump to the card again after each choice.
+ */
+export function takeNamedValue(): string {
+  const value = `${MatomoUrl.hashParsed.value[VALUE_PARAM] || ''}`;
+  if (value) {
+    const oldURL = window.location.href;
+    const hash = MatomoUrl.stringify({ ...MatomoUrl.hashParsed.value, [VALUE_PARAM]: null });
+    window.history.replaceState(window.history.state, '', `#?${hash}`);
+    // replaceState tells nobody, and Matomo reads the address when this event comes
+    window.dispatchEvent(new HashChangeEvent('hashchange', { newURL: window.location.href, oldURL }));
+  }
+  return value;
 }
 
 function storedView(): CampaignsView {

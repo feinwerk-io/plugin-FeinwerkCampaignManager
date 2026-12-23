@@ -13,8 +13,8 @@
   <!-- the shared footer layout: one row,
        never wrapped, the question cut with an ellipsis, borderless thumbs, a quiet Support
        link at the end; after a vote the thanks takes the place of question and thumbs. In a
-       very narrow widget (is-narrow, see fit()) a short question and the support icon show;
-       screen readers keep the whole question and the word -->
+       narrow row (is-narrow, see fit()) a short question and the support icon show; screen
+       readers keep the whole question and the word -->
   <div
     v-if="!embedded && (feedback.enabled || feedback.supportUrl)"
     ref="row"
@@ -42,7 +42,7 @@
         :aria-label="label(choice)"
         :aria-pressed="vote === choice ? 'true' : 'false'"
         :disabled="vote !== ''"
-        @click="send(choice)"
+        @click="send(choice, $event)"
       >
         <svg
           viewBox="0 0 24 24"
@@ -56,10 +56,16 @@
           />
         </svg>
       </button>
-      <span ref="thanks" class="fwcmp-feedback__thanks" role="status">{{ thanks }}</span>
+      <span
+        ref="thanks"
+        class="fwcmp-feedback__thanks"
+        role="status"
+        :title="thanks || undefined"
+      >{{ thanks }}</span>
     </template>
     <a
       v-if="feedback.supportUrl"
+      ref="support"
       class="fwcmp-feedback__support"
       :href="feedback.supportUrl"
       target="_blank"
@@ -86,8 +92,8 @@ const PLUGIN = 'FeinwerkCampaignManager';
 /** a thumb outline (24 x 24); the down thumb is the same, rotated */
 const THUMB_PATH = 'M3 10h4v10H3zM7 10l4-7c1.3 0 2.2 1.1 2 2.4L12.4 9H19a2 2 0 0 1 2 2.3l-1.2 7A2 2 0 0 1 17.8 20H7';
 
-/** a question (after a vote: the thanks) with less room than this and cut is only a scrap */
-const ROOM = 110;
+/** a question with less room than this and cut is only a scrap: the short one shows instead */
+const ROOM = 160;
 
 type Vote = 'up' | 'down';
 
@@ -162,7 +168,7 @@ export default defineComponent({
   mounted() {
     this.fit();
     const row = this.$refs.row as HTMLElement | undefined;
-    if (this.shortQuestion && row && typeof window.ResizeObserver === 'function') {
+    if (row && typeof window.ResizeObserver === 'function') {
       // a hidden row has no width: it is measured when it appears
       this.resized = markRaw(new window.ResizeObserver(() => this.fit()));
       this.resized.observe(row);
@@ -174,15 +180,19 @@ export default defineComponent({
     }
   },
   methods: {
-    /** is-narrow on a row that leaves the question only a scrap; measured without the class */
+    /**
+     * is-narrow on a row that leaves the question only a scrap, or cuts the thanks: that has no
+     * short form, and after a thumb down its end points to the support. Measured without the class.
+     */
     fit() {
       const row = this.$refs.row as HTMLElement | undefined;
-      if (!this.shortQuestion || !row) {
+      if (!row) {
         return;
       }
       row.classList.remove('is-narrow');
       const text = (this.vote ? this.$refs.thanks : this.$refs.question) as HTMLElement | undefined;
-      if (text && text.clientWidth < ROOM && text.scrollWidth > text.clientWidth + 1) {
+      const scrap = !!text && (this.vote !== '' || (!!this.shortQuestion && text.clientWidth < ROOM));
+      if (text && scrap && text.scrollWidth > text.clientWidth + 1) {
         row.classList.add('is-narrow');
       }
     },
@@ -192,8 +202,14 @@ export default defineComponent({
     label(choice: Vote): string {
       return choice === 'up' ? this.tr('FeedbackYes') : this.tr('FeedbackNo');
     },
-    send(vote: Vote) {
+    send(vote: Vote, event: MouseEvent) {
       this.vote = vote;
+      // the thumb goes: whoever voted by keyboard (no mouse click counted) or with a screen reader
+      // (no pointer named) goes on at the support link, not at the top of the page
+      const support = this.$refs.support as HTMLElement | undefined;
+      if (support && (event.detail === 0 || (event as PointerEvent).pointerType === '')) {
+        support.focus({ preventScroll: true });
+      }
       try {
         const stored = { version: this.feedback.version, vote };
         window.localStorage.setItem(storageKey(this.topic), JSON.stringify(stored));

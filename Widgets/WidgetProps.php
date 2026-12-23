@@ -10,15 +10,33 @@
 namespace Piwik\Plugins\FeinwerkCampaignManager\Widgets;
 
 use Piwik\Common;
+use Piwik\Piwik;
+use Piwik\Plugin\Manager;
 use Piwik\Plugins\FeinwerkCampaignManager\Promo\AdCampaignLine;
 use Piwik\Plugins\FeinwerkCampaignManager\Promo\PromoLine;
 
 /**
- * The Feinwerk notice the plugin's pages get from PHP (the shared promotion kit):
- * the tip line after the feedback row at the end of the page (Vue PromoLine).
+ * What the plugin's pages get from PHP: the Feinwerk notice (the shared promotion kit), the tip line after the feedback
+ * row at the end of the page (Vue PromoLine), and the way to Marketing Campaigns Reporting.
  */
 final class WidgetProps
 {
+    /**
+     * Marketing Campaigns Reporting's page in Matomo's Marketplace (where it is installed), for super users while the
+     * Marketplace is active; '' for everyone else.
+     */
+    public static function marketplaceUrl(): string
+    {
+        try {
+            if (Piwik::hasUserSuperUserAccess() && Manager::getInstance()->isPluginActivated('Marketplace')) {
+                return 'index.php?module=Marketplace&action=overview#?popover=browsePluginDetail%243AMarketingCampaignsReporting';
+            }
+        } catch (\Throwable $e) {
+            // no link then
+        }
+        return '';
+    }
+
     /**
      * The tip line of this page for the current user and website (Promo\PromoLine::current()): null for users without
      * admin access, when promotions are switched off and in embeds.

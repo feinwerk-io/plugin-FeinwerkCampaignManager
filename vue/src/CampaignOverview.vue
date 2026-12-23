@@ -115,22 +115,23 @@
         {{ tr('SegmentNotProcessed') }}
       </div>
       <!-- campaigns split over several spellings: their rows below show only a part each -->
-      <div v-if="spellingsOpen > 0" class="fwcmp-hint fwcmp-overview__spellings">
-        {{ spellingsOpen === 1
-          ? tr('SpellingsOpenOne') : tr('SpellingsOpenMany', number(spellingsOpen)) }}
+      <div v-if="openFindings.length > 0" class="fwcmp-hint fwcmp-overview__spellings">
+        {{ openFindings.length === 1
+          ? tr('SpellingsOpenOne') : tr('SpellingsOpenMany', number(openFindings.length)) }}
         <a :href="qualityUrl()">{{ tr('SpellingsOpenLink') }}</a>
       </div>
 
-      <ActivityIndicator :loading="loading" />
+      <!-- a change of spellings is shown on its card while it is saved: the cards stay in place -->
+      <ActivityIndicator :loading="loading && joining === ''" />
       <Alert v-if="error" severity="danger">
         {{ error }}
         <button
           type="button"
           class="btn btn-outline fwcmp-retry"
-          @click="load"
+          @click="load()"
         >{{ tr('Retry') }}</button>
       </Alert>
-      <Alert v-if="actionError" severity="danger">{{ actionError }}</Alert>
+      <Alert v-if="actionError" severity="danger" role="alert">{{ actionError }}</Alert>
       <div v-if="notice" class="fwcmp-notice" role="status">
         {{ notice.text }}
         <button
@@ -233,6 +234,12 @@
             </div>
             <div v-if="row.spellings.length" class="fwcmp-card__meta fwcmp-spellings">
               {{ countsAlso(row.spellings, tr) }}
+              <!-- right after the change "Undo" on the card does the same -->
+              <a
+                v-if="canWrite && !isJoined(row)"
+                :href="qualityUrl(row.spellings[0])"
+                :aria-label="tr('LabelValue', tr('SpellingsChange'), label(row))"
+              >{{ tr('SpellingsChange') }}</a>
             </div>
             <div class="fwcmp-card__meta">
               {{ cardMeta(row) }}<template
@@ -255,6 +262,20 @@
                 <dd>{{ money(row.period.revenue) }}</dd>
               </div>
             </dl>
+            <!-- what Matomo counts under other spellings of this campaign: one click adds it -->
+            <SpellingOffer
+              v-if="offers[row.campaign] || isJoined(row) || isSaving(row) || failedOn(row)"
+              :data-offer="row.campaign"
+              :campaign="row.campaign"
+              :spellings="offers[row.campaign] ? offers[row.campaign].spellings : []"
+              :visits="offers[row.campaign] ? offers[row.campaign].visits : 0"
+              :joined="isJoined(row)"
+              :busy="joining !== ''"
+              :saving="isSaving(row)"
+              :failed="failedOn(row)"
+              @join="countTogether(row)"
+              @undo="undoTogether"
+            />
             <div v-if="row.goal" class="fwcmp-goal">
               <div class="fwcmp-goal__label">
                 {{ goalText(row) }}
@@ -280,7 +301,7 @@
               {{ goalLine(row) }}
             </div>
             <div
-              v-for="w in row.warnings"
+              v-for="w in warningsOf(row)"
               :key="w"
               class="fwcmp-msg fwcmp-msg--warning"
             >{{ tr(`Warning_${w}`) }}</div>
@@ -347,7 +368,7 @@
         :currency="currency"
         scope-class="fwcmp-overview"
         @update:open="panelOpen = $event"
-        @changed="load"
+        @changed="load()"
       />
 
       <FeedbackBar
@@ -382,6 +403,7 @@ import {
   fetchChecklist,
   fetchQualityIssues,
   Phase,
+  QualityIssues,
 } from './api';
 import CampaignDetailsPanel from './CampaignDetailsPanel.vue';
 import CampaignPage from './CampaignPage.vue';
@@ -392,8 +414,24 @@ import PromoLine, { PromoVariables } from './PromoLine.vue';
 import { goalPercent, goalSetLine, goalSetText } from './goal';
 import plainText from './plainText';
 import { startUrl, statusKey } from './workspaceStatus';
+import { PATIENCE_WRITING, within } from './platformLink';
 import scopeText from './scope';
-import { campaignSegment, countsAlso, qualityUrl } from './spellings';
+import {
+  countingTogether,
+  furtherOf,
+  isDone,
+  saidBy,
+  SpellingChange,
+  wayBack,
+  writeChange,
+} from './spellingChange';
+import SpellingOffer from './SpellingOffer.vue';
+import {
+  campaignSegment,
+  countsAlso,
+  qualityUrl,
+  reportRow,
+} from './spellings';
 import {
   CATEGORY,
   campaignPageUrl,
@@ -407,14 +445,18 @@ const PHASES: Phase[] = ['running', 'preparing', 'ended', 'archived'];
 /** cards per phase before "Show all (n)": hundreds of campaigns stay quick to read */
 const CARDS_PER_PHASE = 24;
 
-/** a newer load wins over a slower older one (switching to archived and back) */
-let overviewLoads = 0;
+/** the call, given up after limit milliseconds (0: never) */
+function inTime<T>(limit: number, call: Promise<T>): Promise<T> {
+  return limit > 0 ? within(call, limit) : call;
+}
 
 function lang(): string | undefined {
   return document.documentElement.lang || undefined;
 }
 
 interface State {
+  /** a newer load of this page wins over a slower older one */
+  loads: number;
   rows: CampaignRow[];
   checklist: { complete: boolean, items: ChecklistItem[] } | null;
   loading: boolean;
@@ -430,8 +472,15 @@ interface State {
   reportOnlyToggled: boolean | null;
   /** phases whose cards are all shown (each shows CARDS_PER_PHASE at first) */
   expanded: Record<string, boolean>;
-  /** campaigns Matomo counts under several spellings (data quality findings) */
-  spellingsOpen: number;
+  /** the data quality findings of the period; null until they are read, and for viewers */
+  findings: QualityIssues | null;
+  /** they were read after the last change of spellings */
+  findingsFresh: boolean;
+  /** the campaign whose spellings are being counted together or separately */
+  joining: string;
+  /** the card whose spellings count together since the last click, with the way back */
+  joined: { card: string, undo: SpellingChange } | null;
+  joinFailed: { card: string, text: string } | null;
   /** the active list is empty while archived campaigns exist (asked only then) */
   allArchived: boolean;
 }
@@ -463,6 +512,7 @@ export default defineComponent({
     Alert,
     FeedbackBar,
     PromoLine,
+    SpellingOffer,
     CampaignDetailsPanel,
     CampaignPage,
     CampaignTable,
@@ -470,6 +520,7 @@ export default defineComponent({
   },
   data(): State {
     return {
+      loads: 0,
       rows: [],
       checklist: null,
       loading: false,
@@ -482,7 +533,11 @@ export default defineComponent({
       notice: null,
       reportOnlyToggled: null,
       expanded: {},
-      spellingsOpen: 0,
+      findings: null,
+      findingsFresh: false,
+      joining: '',
+      joined: null,
+      joinFailed: null,
       allArchived: false,
     };
   },
@@ -498,6 +553,8 @@ export default defineComponent({
         this.notice = null;
         this.actionError = '';
         this.panelOpen = false;
+        this.joined = null;
+        this.joinFailed = null;
         return;
       }
       // back from a campaign's page: its details may have changed there
@@ -545,6 +602,52 @@ export default defineComponent({
       groups.push({ phase: 'report', rows: this.rows.filter((r) => r.source === 'report') });
       return groups.filter((g) => g.rows.length > 0);
     },
+    /**
+     * campaigns Matomo counts under other spellings too, as the offers on the cards: open to be
+     * counted together (values with links of their own each may be different campaigns, an
+     * archived one stays apart)
+     */
+    openFindings(): QualityIssues['variants'] {
+      return (this.findings ? this.findings.variants : []).filter((g) => !g.maybeDistinct
+        && furtherOf(g).some((v) => v.visits > 0));
+    },
+    /**
+     * The card a campaign value stands on, '' without one: the value as it is, else as Matomo's
+     * reports show it. A campaign without details takes the reports' name ("summer sale" for
+     * "summer+sale") as soon as something counts with it.
+     */
+    cardOf(): (campaign: string) => string {
+      const own = new Set(this.rows.map((r) => r.campaign));
+      const shown = new Map<string, string>();
+      this.rows.forEach((r) => {
+        const row = reportRow(r.campaign);
+        if (!shown.has(row)) {
+          shown.set(row, r.campaign);
+        }
+      });
+      return (campaign) => (own.has(campaign) ? campaign : shown.get(reportRow(campaign)) || '');
+    },
+    /**
+     * What counts under other spellings, on the card of the campaign they would count under; also
+     * where Matomo has not counted the campaign's own spelling yet.
+     */
+    offers(): Record<string, {
+      finding: QualityIssues['variants'][number], spellings: string[], visits: number,
+    }> {
+      // no prototype: a visitor's campaign value can be "constructor"
+      const out: Record<string, {
+        finding: QualityIssues['variants'][number], spellings: string[], visits: number,
+      }> = Object.create(null);
+      (this.findings ? this.findings.variants : []).forEach((finding) => {
+        const card = finding.maybeDistinct ? '' : this.cardOf(finding.suggested);
+        const further = furtherOf(finding);
+        const visits = further.reduce((sum, v) => sum + v.visits, 0);
+        if (card && visits > 0) {
+          out[card] = { finding, spellings: further.map((v) => v.value), visits };
+        }
+      });
+      return out;
+    },
     /** the report-only group is collapsed while planned campaigns exist, until the user opens it */
     reportOnlyOpen(): boolean {
       if (this.reportOnlyToggled !== null) {
@@ -589,6 +692,10 @@ export default defineComponent({
         ...group.rows.filter((r) => r.warnings.length === 0),
       ];
       return this.expanded[group.phase] ? ordered : ordered.slice(0, CARDS_PER_PHASE);
+    },
+    /** no visit since the start: not where the card names the visits under other spellings */
+    warningsOf(row: CampaignRow): string[] {
+      return row.warnings.filter((w) => w !== 'no_visits_since_start' || !this.offers[row.campaign]);
     },
     /** "Running: Show all (30)": one name per phase for screen readers */
     showAllLabel(group: { phase: string, rows: CampaignRow[] }): string | undefined {
@@ -641,23 +748,29 @@ export default defineComponent({
     archiveLabel(row: CampaignRow): string {
       return this.tr(row.phase === 'archived' ? 'RestoreCampaignOf' : 'ArchiveCampaignOf', this.label(row));
     },
-    load() {
-      overviewLoads += 1;
-      const current = overviewLoads;
+    /** @param limit give up after this many milliseconds (0: never) */
+    load(limit = 0): Promise<void> {
+      this.loads += 1;
+      const current = this.loads;
       this.loading = true;
       this.error = '';
-      Promise.all([
-        fetchCampaigns(
+      // after a change of spellings the cards and what is still open change at once; otherwise the
+      // findings are asked for once the campaigns are there
+      const changed = this.joining !== '';
+      return Promise.all([
+        inTime(limit, fetchCampaigns(
           this.idSite,
           this.period,
           this.date,
           this.segment,
           this.showArchived ? 'archived' : 'active',
-        ),
-        fetchChecklist(this.idSite),
-      ]).then(([rows, checklist]) => {
-        if (current !== overviewLoads) {
-          return undefined;
+        )),
+        inTime(limit, fetchChecklist(this.idSite)),
+        changed && !this.showArchived
+          ? inTime(limit, this.readFindings()).catch(() => null) : null,
+      ]).then(([rows, checklist, findings]) => {
+        if (current !== this.loads) {
+          return;
         }
         this.rows = rows;
         this.checklist = checklist;
@@ -666,37 +779,122 @@ export default defineComponent({
         const details = checklist.items.find((i) => i.key === 'campaign_details');
         this.allArchived = !this.showArchived && rows.length === 0
           && !!details && details.count > 0;
-        this.countOpenSpellings(current);
-        return undefined;
+        if (changed) {
+          this.setFindings(findings);
+        } else if (this.canWrite && !this.showArchived && rows.length > 1) {
+          this.readFindings().catch(() => null).then((found) => {
+            // a change begun meanwhile reads them again itself
+            if (current === this.loads && !this.joining) {
+              this.setFindings(found);
+            }
+          });
+        } else {
+          this.setFindings(null);
+        }
       }).catch((e: Error) => {
-        if (current === overviewLoads) {
-          this.error = e && e.message ? plainText(e.message) : this.tr('LoadFailed');
+        if (current === this.loads) {
+          this.error = saidBy(e) || this.tr('LoadFailed');
         }
       }).finally(() => {
-        if (current === overviewLoads) {
+        if (current === this.loads) {
           this.loading = false;
         }
       });
     },
-    /** asked after the campaigns are there, for users who can put spellings together */
-    countOpenSpellings(current: number) {
-      this.spellingsOpen = 0;
-      if (!this.canWrite || this.showArchived || this.rows.length < 2) {
+    /** for users who can put spellings together */
+    readFindings(): Promise<QualityIssues> {
+      return fetchQualityIssues(this.idSite, this.period, this.date, this.segment);
+    },
+    setFindings(findings: QualityIssues | null) {
+      this.findings = findings;
+      this.findingsFresh = findings !== null;
+    },
+    isJoined(row: CampaignRow): boolean {
+      return !!this.joined && this.cardOf(this.joined.card) === row.campaign;
+    },
+    isSaving(row: CampaignRow): boolean {
+      return this.joining !== '' && this.cardOf(this.joining) === row.campaign;
+    },
+    failedOn(row: CampaignRow): string {
+      const failed = this.joinFailed;
+      return failed && this.cardOf(failed.card) === row.campaign ? failed.text : '';
+    },
+    countTogether(row: CampaignRow) {
+      const offer = this.offers[row.campaign];
+      if (offer) {
+        this.changeSpellings(countingTogether(offer.finding), row.campaign);
+      }
+    },
+    undoTogether() {
+      if (this.joined) {
+        this.changeSpellings(this.joined.undo, this.joined.card);
+      }
+    },
+    /** makes the change, then reads the campaigns again; the card says what has changed */
+    changeSpellings(change: SpellingChange, card: string) {
+      if (this.joining) {
         return;
       }
-      fetchQualityIssues(this.idSite, this.period, this.date, this.segment).then((issues) => {
-        if (current === overviewLoads) {
-          // Matomo counts at least two of the spellings, and they are open to be counted together:
-          // values with links of their own each may be different campaigns, an archived one stays
-          // apart
-          this.spellingsOpen = issues.variants.filter((g) => !g.maybeDistinct
-            && g.values.filter((v) => v.visits > 0 && !v.archived).length > 1).length;
+      this.joining = card;
+      this.joinFailed = null;
+      this.actionError = '';
+      this.notice = null;
+      const now = this.findings ? this.findings.together : [];
+      const undo = wayBack(change, now);
+      // only findings read after the last change can tell what still counts together
+      const known = this.findings && this.findingsFresh ? now : null;
+      this.findingsFresh = false;
+      let failure = '';
+      writeChange(this.idSite, change, known).catch((e: Error) => {
+        failure = saidBy(e) || this.tr('SpellingsFailed');
+      }).then(() => {
+        // findings another load read during the change may be older than it
+        this.findingsFresh = false;
+        return this.load(PATIENCE_WRITING);
+      }).then(() => {
+        this.joining = '';
+        // an answer can get lost: what counts together now decides
+        const done = this.findingsFresh && !!this.findings
+          && isDone(change, this.findings.together);
+        if (!failure || done) {
+          this.joined = change.together ? { card, undo } : null;
+        } else if (this.cardOf(card)) {
+          this.joinFailed = { card, text: failure };
+        } else {
+          this.actionError = failure;
         }
-      }).catch(() => undefined);
+        this.showCard(card);
+        this.keepFocus(card);
+      });
+    },
+    /** with fewer visits a card can fall behind the first ones of its phase: then all are shown */
+    showCard(card: string) {
+      const at = this.cardOf(card);
+      const group = this.groups.find((g) => g.rows.some((r) => r.campaign === at));
+      if (group && !this.shownRows(group).some((r) => r.campaign === at)) {
+        this.expanded = { ...this.expanded, [group.phase]: true };
+      }
+    },
+    /**
+     * The button clicked is gone, and the card may have moved: the focus goes to the one in its
+     * place, unless the user is somewhere else by now.
+     */
+    keepFocus(card: string) {
+      this.$nextTick(() => {
+        const all = (this.$el as HTMLElement).querySelectorAll<HTMLElement>('[data-offer]');
+        const offer = Array.from(all).find((e) => e.dataset.offer === this.cardOf(card));
+        const button = offer ? offer.querySelector('button') : null;
+        const at = document.activeElement;
+        if (button && (!at || at === document.body || (offer && offer.contains(at)))) {
+          button.focus();
+        }
+      });
     },
     toggleShowArchived() {
       this.showArchived = !this.showArchived;
       this.notice = null;
+      this.joined = null;
+      this.joinFailed = null;
       this.load();
     },
     number(value: number): string {
@@ -816,6 +1014,8 @@ export default defineComponent({
       this.busy = campaign;
       this.actionError = '';
       this.notice = null;
+      this.joined = null;
+      this.joinFailed = null;
       archiveCampaign(this.idSite, campaign, archived).then(() => {
         this.notice = {
           text: this.tr(archived ? 'CampaignArchived' : 'CampaignRestored', label),

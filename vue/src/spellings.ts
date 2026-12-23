@@ -6,7 +6,8 @@
  */
 
 import { MatomoUrl } from 'CoreHome';
-import { CATEGORY } from './campaignPage';
+import { CATEGORY, VALUE_PARAM } from './campaignPage';
+import plainText from './plainText';
 
 type Translate = (key: string, ...args: string[]) => string;
 
@@ -25,29 +26,45 @@ export function campaignSegment(campaign: string, spellings: string[] = []): str
   return `referrerType==campaign;${names.join(',')}`;
 }
 
-/** "also counts newsletter_november and newsleter-november" ('' without further spellings) */
-export function countsAlso(spellings: string[] | undefined, tr: Translate): string {
-  const all = spellings || [];
-  if (!all.length) {
-    return '';
-  }
+/** "a, b and c", or "a, b, c and 4 more" */
+export function nameList(all: string[], tr: Translate): string {
   // a single one left over is named, not counted
   if (all.length > NAMED + 1) {
-    const named = all.slice(0, NAMED).join(', ');
-    return tr('CountsAlso', tr('ListAndMore', named, `${all.length - NAMED}`));
+    return tr('ListAndMore', all.slice(0, NAMED).join(', '), `${all.length - NAMED}`);
   }
-  return tr('CountsAlso', all.length === 1
-    ? all[0]
-    : tr('ListAnd', all.slice(0, -1).join(', '), all[all.length - 1]));
+  return all.length < 2
+    ? all.join('')
+    : tr('ListAnd', all.slice(0, -1).join(', '), all[all.length - 1]);
 }
 
-/** a value as Matomo's reports show it, decoded once more: "summer+sale" is "summer sale" */
+/** "also counts newsletter_november and newsleter-november" ('' without further spellings) */
+export function countsAlso(spellings: string[] | undefined, tr: Translate): string {
+  return spellings && spellings.length ? tr('CountsAlso', nameList(spellings, tr)) : '';
+}
+
+/**
+ * A value as Matomo's reports show it, decoded once more: "summer+sale" is "summer sale". A "%"
+ * that encodes nothing stays, as in "50% sale".
+ */
 export function reported(value: string): string {
-  try {
-    return decodeURIComponent(value.replace(/\+/g, ' ')).trim();
-  } catch (e) {
-    return value;
-  }
+  return value.replace(/\+/g, ' ').replace(/(%[0-9a-f]{2})+/gi, (encoded) => {
+    try {
+      return decodeURIComponent(encoded);
+    } catch (e) {
+      return encoded;
+    }
+  }).trim();
+}
+
+/** the row of Matomo's reports a value is in: no difference in case, entities or double spaces */
+export function reportRow(value: string): string {
+  const text = value.includes('&') ? plainText(value) : value;
+  return reported(text).replace(/\s+/g, ' ').toLowerCase();
+}
+
+/** two values Matomo's reports show in one row */
+export function sameSpelling(a: string, b: string): boolean {
+  return reportRow(a) === reportRow(b);
 }
 
 /**
@@ -60,13 +77,19 @@ export function graphLabel(campaign: string, spellings: string[]): string {
     .map(encodeURIComponent).join(',');
 }
 
-/** Campaigns > Data quality, where spellings are counted together or separately again */
-export function qualityUrl(): string {
+/**
+ * Campaigns > Data quality, where spellings are counted together or separately again.
+ *
+ * @param spelling the page opens at the card with it. For a campaign with further spellings one of
+ *                 these: its own value can also stand on a card that is still open.
+ */
+export function qualityUrl(spelling = ''): string {
   return `#?${MatomoUrl.stringify({
     ...MatomoUrl.hashParsed.value,
     category: CATEGORY,
     subcategory: 'FeinwerkCampaignManager_DataQuality',
     campaignPage: null,
     campaignTab: null,
+    [VALUE_PARAM]: spelling || null,
   })}`;
 }

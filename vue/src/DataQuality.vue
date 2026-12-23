@@ -18,9 +18,10 @@
       <button
         type="button"
         class="btn btn-outline fwcmp-retry"
-        @click="load()"
+        @click="open()"
       >{{ tr('Retry') }}</button>
     </Alert>
+    <Alert v-if="failedElsewhere" severity="danger" role="alert">{{ failedElsewhere }}</Alert>
 
     <template v-if="issues">
       <dl class="fwcmp-quality__tiles">
@@ -82,7 +83,12 @@
             :failed="failedAt('notice')"
             @undo="undoLast"
           />
-          <li v-else class="fwcmp-card">
+          <li
+            v-else
+            class="fwcmp-card"
+            :class="{ 'is-named': named === key }"
+            :tabindex="named === key ? -1 : undefined"
+          >
             <ul class="fwcmp-variants">
               <li
                 v-for="v in group.values"
@@ -158,7 +164,12 @@
             :failed="failedAt('notice')"
             @undo="undoLast"
           />
-          <li v-else class="fwcmp-card">
+          <li
+            v-else
+            class="fwcmp-card"
+            :class="{ 'is-named': named === key }"
+            :tabindex="named === key ? -1 : undefined"
+          >
             <div class="fwcmp-card__head">
               <h4 class="fwcmp-card__name">
                 <a :href="campaignPageUrl(group.campaign)">{{ group.campaign }}</a>
@@ -201,8 +212,8 @@
           {{ tr('UnexplainedTitle') }} ({{ issues.counts.unexplainedApart }})
         </h3>
         <div class="fwcmp-hint fwcmp-quality__intro">{{ tr('UnexplainedIntro') }}</div>
-        <div v-if="!unexplainedRows.length" class="fwcmp-quality__none">
-          {{ tr('UnexplainedNone') }}
+        <div v-if="!issues.counts.unexplainedApart" class="fwcmp-quality__none">
+          {{ tr(issues.counts.unexplained > 0 ? 'UnexplainedNoneElse' : 'UnexplainedNone') }}
         </div>
         <!-- values of a variant group stand in their group above, not again here -->
         <ul v-else class="fwcmp-cards">
@@ -254,27 +265,29 @@
 </template>
 
 <script lang="ts">
-import { defineComponent, PropType } from 'vue';
+import { defineComponent, nextTick, PropType } from 'vue';
 import {
   ActivityIndicator,
   Alert,
   MatomoUrl,
   translate,
 } from 'CoreHome';
-import {
-  addCampaignSpellings,
-  fetchConnectionStatus,
-  fetchQualityIssues,
-  QualityIssues,
-  removeCampaignSpelling,
-} from './api';
-import { campaignPageUrl } from './campaignPage';
+import { fetchConnectionStatus, fetchQualityIssues, QualityIssues } from './api';
+import { campaignPageUrl, takeNamedValue } from './campaignPage';
 import FeedbackBar, { FeedbackSettings } from './FeedbackBar.vue';
 import PromoLine, { PromoVariables } from './PromoLine.vue';
-import plainText from './plainText';
 import { PATIENCE_WRITING, within } from './platformLink';
 import scopeText from './scope';
-import { campaignSegment, countsAlso, reported } from './spellings';
+import {
+  countingTogether,
+  furtherOf,
+  isDone,
+  saidBy,
+  SpellingChange,
+  wayBack,
+  writeChange,
+} from './spellingChange';
+import { campaignSegment, countsAlso, sameSpelling } from './spellings';
 import UndoNote from './UndoNote.vue';
 
 const PREFIX = 'FeinwerkCampaignManager_';
@@ -288,20 +301,11 @@ type Variant = QualityIssues['variants'][number];
 type Together = QualityIssues['together'][number];
 type Section = 'variants' | 'together';
 
-interface Change {
-  campaign: string;
-  spellings: string[];
-  /** count them together, or separately */
-  together: boolean;
-  /** separately: campaigns whose spellings came along with them, to give these back */
-  brought: { campaign: string; spellings: string[] }[];
-}
-
-/** the page's latest question for findings: an older answer changes nothing */
-let loads = 0;
 let notices = 0;
 
 interface State {
+  /** a newer load of this page wins over a slower older one */
+  loads: number;
   issues: QualityIssues | null;
   /** the findings were read after the last change */
   fresh: boolean;
@@ -311,9 +315,15 @@ interface State {
    * again: no second one meanwhile */
   busy: string;
   /** the last change, with what undoes it, in the place of the card it changed */
-  notice: { text: string; key: string; section: Section; at: number; undo: Change } | null;
+  notice: {
+    text: string; key: string; section: Section; at: number; undo: SpellingChange;
+  } | null;
   /** a change that failed, at the card with this key ("notice": the way back failed) */
   failed: { key: string; text: string } | null;
+  /** the spelling the address named, until its card is open */
+  wanted: string;
+  /** that card, until the page changes something */
+  named: string;
   /** where "What does the connection add?" leads: the admin page or the platform's page */
   promoteUrl: string;
   hintHidden: boolean;
@@ -350,6 +360,7 @@ export default defineComponent({
   },
   data(): State {
     return {
+      loads: 0,
       issues: null,
       fresh: false,
       loading: false,
@@ -357,12 +368,14 @@ export default defineComponent({
       busy: '',
       notice: null,
       failed: null,
+      wanted: takeNamedValue(),
+      named: '',
       promoteUrl: '',
       hintHidden: hintDismissed(),
     };
   },
   created() {
-    this.load();
+    this.open();
     fetchConnectionStatus().then((status) => {
       if (status.promote) {
         this.promoteUrl = status.connectUrl || status.moreUrl || '';
@@ -370,6 +383,14 @@ export default defineComponent({
     }).catch(() => undefined);
   },
   computed: {
+    /** a change that failed and whose card or note is gone, for example changed by someone else */
+    failedElsewhere(): string {
+      const { failed } = this;
+      const items = [...this.variantItems, ...this.togetherItems];
+      const shown = !!failed && items.some((item) => (
+        item.group ? item.key === failed.key : failed.key === 'notice'));
+      return failed && !shown ? failed.text : '';
+    },
     period(): string {
       return `${MatomoUrl.parsed.value.period || 'day'}`;
     },
@@ -427,7 +448,8 @@ export default defineComponent({
       ));
     },
     inGroups(): Record<string, boolean> {
-      const out: Record<string, boolean> = {};
+      // no prototype: a visitor's campaign value can be "constructor"
+      const out: Record<string, boolean> = Object.create(null);
       (this.issues ? this.issues.variants : []).forEach((g) => g.values.forEach((v) => {
         out[v.value] = true;
       }));
@@ -449,6 +471,7 @@ export default defineComponent({
   methods: {
     countsAlso,
     campaignPageUrl,
+    furtherOf,
     /** the rule of getQualityIssues: the planned campaign, else most saved links, then visits */
     whyRecommended(group: QualityIssues['variants'][number]): string {
       // every value with its own saved links: maybe distinct campaigns, none recommended
@@ -461,11 +484,6 @@ export default defineComponent({
         links: 'RecommendedWhyLinks',
         visits: 'RecommendedWhyVisits',
       }[group.reason]);
-    },
-    /** what can count with the suggested spelling: an archived campaign stays one of its own */
-    furtherOf(group: QualityIssues['variants'][number]): string[] {
-      return group.values.filter((v) => !v.archived && v.value !== group.suggested)
-        .map((v) => v.value);
     },
     /** a list's cards, with the note about the last change where the changed one stood */
     withNotice<T extends { key: string; group: unknown }>(
@@ -480,13 +498,36 @@ export default defineComponent({
       out.splice(notice.at, 0, { key: notice.key, group: null });
       return out;
     },
+    open() {
+      this.load().then(() => this.openNamed());
+    },
+    /** opens the page at the card with the spelling the address named; unknown: as without it */
+    openNamed() {
+      const { wanted } = this;
+      if (!wanted || !this.issues) {
+        return;
+      }
+      this.wanted = '';
+      // a campaign can stand in both lists: what is still open comes first
+      const item = [...this.variantItems, ...this.togetherItems].find(({ group }) => !!group
+        && (group.values as { value: string }[]).some((v) => sameSpelling(v.value, wanted)));
+      if (!item) {
+        return;
+      }
+      this.named = item.key;
+      nextTick(() => {
+        const card = (this.$el as HTMLElement).querySelector<HTMLElement>('.fwcmp-card.is-named');
+        if (card) {
+          card.scrollIntoView({ block: 'center' });
+          card.focus({ preventScroll: true });
+        }
+      });
+    },
     failedAt(key: string): string {
       return this.failed && this.failed.key === key ? this.failed.text : '';
     },
     countTogether(group: Variant) {
-      this.change({
-        campaign: group.suggested, spellings: this.furtherOf(group), together: true, brought: [],
-      }, `variants:${group.suggested}`, 'variants');
+      this.change(countingTogether(group), `variants:${group.suggested}`, 'variants');
     },
     countSeparately(campaign: string, spelling: string) {
       this.change({
@@ -498,55 +539,32 @@ export default defineComponent({
         this.change(this.notice.undo, 'notice', this.notice.section);
       }
     },
-    /** counts the spellings together or separately, one call after the other */
-    write(c: Change): Promise<unknown> {
-      const calls: (() => Promise<unknown>)[] = [];
-      if (c.together) {
-        calls.push(() => addCampaignSpellings(this.idSite, c.campaign, c.spellings));
-      } else {
-        // a way back that stopped half way goes on with what still counts together
-        // (only a list read after the last change can tell)
-        const group = (this.issues ? this.issues.together : [])
-          .find((g) => reported(g.campaign) === reported(c.campaign));
-        const left = (group ? group.values : []).map((v) => reported(v.value));
-        c.brought.reduce((all, b) => all.concat(b.spellings), [...c.spellings])
-          .filter((v) => !this.fresh || left.includes(reported(v)))
-          .forEach((v) => {
-            calls.push(() => removeCampaignSpelling(this.idSite, c.campaign, v));
-          });
-        c.brought.forEach((b) => {
-          calls.push(() => addCampaignSpellings(this.idSite, b.campaign, b.spellings));
-        });
-      }
-      return calls.reduce<Promise<unknown>>(
-        (before, call) => before.then(() => within(call())),
-        Promise.resolve(),
-      );
-    },
     /** makes the change, reads the findings again and says so where the changed card stood */
-    change(c: Change, key: string, section: Section) {
+    change(c: SpellingChange, key: string, section: Section) {
       if (this.busy) {
         return;
       }
       this.busy = key;
       this.failed = null;
+      this.named = '';
       const items = section === 'variants' ? this.variantItems : this.togetherItems;
       const noteAt = items.findIndex((item) => !item.group);
       const cardAt = key === 'notice' ? noteAt : items.findIndex((item) => item.key === key);
       // the note about the change before goes
       const at = Math.max(0, noteAt >= 0 && noteAt < cardAt ? cardAt - 1 : cardAt);
-      // spellings an added value has already come along with it: the way back gives them back
-      const brought = (this.issues && c.together ? this.issues.together : [])
-        .filter((g) => c.spellings.includes(g.campaign))
-        .map((g) => ({ campaign: g.campaign, spellings: g.values.slice(1).map((v) => v.value) }));
-      const written = this.write(c);
+      const now = this.issues ? this.issues.together : [];
+      const undo = wayBack(c, now);
+      // only a list read after the last change can tell what still counts together
+      const written = writeChange(this.idSite, c, this.issues && this.fresh ? now : null);
       this.fresh = false;
-      written.then(() => '', (e: Error) => {
-        const said = e && e.message ? plainText(e.message) : '';
-        return said === '' || said.startsWith('no_answer') ? this.tr('SpellingsFailed') : said;
-      }).then((failure) => this.load(PATIENCE_WRITING).then(() => {
+      written.then(
+        () => '',
+        (e: Error) => saidBy(e) || this.tr('SpellingsFailed'),
+      ).then((failure) => this.load(PATIENCE_WRITING).then(() => {
         this.busy = '';
-        if (failure) {
+        // an answer can get lost: what counts together now decides
+        const done = this.fresh && !!this.issues && isDone(c, this.issues.together);
+        if (failure && !done) {
           this.failed = { key, text: failure };
           return;
         }
@@ -556,11 +574,11 @@ export default defineComponent({
           key: `notice:${notices}`,
           section,
           at,
-          undo: { ...c, together: !c.together, brought },
+          undo,
         };
       }));
     },
-    changed(c: Change): string {
+    changed(c: SpellingChange): string {
       if (c.together) {
         return this.tr('TogetherDone', c.campaign);
       }
@@ -579,23 +597,22 @@ export default defineComponent({
     },
     /** @param limit give up after this many milliseconds (0: never) */
     load(limit = 0): Promise<void> {
-      loads += 1;
-      const current = loads;
+      this.loads += 1;
+      const current = this.loads;
       this.loading = true;
       this.error = '';
       const call = fetchQualityIssues(this.idSite, this.period, this.date, this.segment);
       return (limit > 0 ? within(call, limit) : call).then((issues) => {
-        if (current === loads) {
+        if (current === this.loads) {
           this.issues = issues;
           this.fresh = true;
         }
       }).catch((e: Error) => {
-        if (current === loads) {
-          const said = e && e.message ? plainText(e.message) : '';
-          this.error = said === '' || said.startsWith('no_answer') ? this.tr('LoadFailed') : said;
+        if (current === this.loads) {
+          this.error = saidBy(e) || this.tr('LoadFailed');
         }
       }).finally(() => {
-        if (current === loads) {
+        if (current === this.loads) {
           this.loading = false;
         }
       });

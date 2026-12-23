@@ -48,7 +48,7 @@ class GetCampaignOverview extends Widget
             'idSite' => $idSite,
             'canWrite' => Piwik::isUserHasWriteAccess($idSite),
             'currency' => (string) Site::getCurrencyFor($idSite),
-            'marketplaceUrl' => self::marketplaceUrl(),
+            'marketplaceUrl' => WidgetProps::marketplaceUrl(),
             // Matomo stores site names HTML-escaped; Vue escapes again when it renders
             'siteName' => Common::unsanitizeInputValue((string) Site::getNameFor($idSite)),
             // the report of a campaign page's evolution graph (Marketing Campaigns Reporting replaces Matomo's own)
@@ -63,21 +63,5 @@ class GetCampaignOverview extends Widget
             // in its place on the result of an ad campaign
             'adPromo' => WidgetProps::adPromo(),
         ]);
-    }
-
-    /**
-     * Marketing Campaigns Reporting's page in Matomo's Marketplace (where it is installed), for super users while the
-     * Marketplace is active
-     */
-    private static function marketplaceUrl(): string
-    {
-        try {
-            if (Piwik::hasUserSuperUserAccess() && \Piwik\Plugin\Manager::getInstance()->isPluginActivated('Marketplace')) {
-                return 'index.php?module=Marketplace&action=overview#?popover=browsePluginDetail%243AMarketingCampaignsReporting';
-            }
-        } catch (\Throwable $e) {
-            // no link then
-        }
-        return '';
     }
 }

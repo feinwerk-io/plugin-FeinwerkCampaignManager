@@ -71,7 +71,11 @@
         class="fwcmp-hint fwcmp-spellings fwcmp-campaign__spellings"
       >
         {{ countsAlso(results.campaign.spellings, tr) }}
-        <a v-if="canWrite" :href="qualityUrl()">{{ tr('SpellingsChange') }}</a>
+        <a
+          v-if="canWrite"
+          :href="qualityUrl(results.campaign.spellings[0])"
+          :aria-label="tr('LabelValue', tr('SpellingsChange'), label(results.campaign))"
+        >{{ tr('SpellingsChange') }}</a>
       </div>
       <!-- the campaign's own days at a glance, above the tabs -->
       <dl class="fwcmp-campaign__kpis">
@@ -264,14 +268,16 @@
           <WidgetLoader :widget-params="chartParams" :widget-name="tr('VisitsPerDay')" />
           <div v-if="spellingsBeyondGraph" class="fwcmp-hint">{{ spellingsBeyondGraph }}</div>
         </div>
+        <template v-if="showsLinks">
         <h4 class="fwcmp-step__title">{{ tr('PerLink') }}</h4>
         <div v-if="!results.links.length" class="fwcmp-quality__none">
           {{ tr('NoCampaignLinks') }}
         </div>
         <!-- no link is counted apart: the campaign's total next to each would look like a
           comparison, so the table names the links and the line says why there are no numbers -->
+        <!-- a single link has the campaign's numbers: nothing to recommend, not even before -->
         <PerLinkHint
-          v-if="results.links.length && (!countsLinks || linksWithout)"
+          v-if="linksWithout && results.links.length > 1"
           class="fwcmp-campaign__perlink"
           :mcr-active="mcrActive"
           :marketplace-url="marketplaceUrl"
@@ -346,6 +352,7 @@
             </tbody>
           </table>
         </div>
+        </template>
       </section>
 
       <!-- Auswertung -->
@@ -534,6 +541,7 @@ import FeedbackBar, { FeedbackSettings } from './FeedbackBar.vue';
 import hasPaidMedium from './paidMedium';
 import PromoLine, { PromoVariables } from './PromoLine.vue';
 import copyText from './clipboard';
+import countedWithCampaign from './linkBasis';
 import {
   goalPercent,
   goalSetLine,
@@ -579,10 +587,9 @@ const ANALYSE_LINKS = [
   { category: 'Goals_Goals', subcategory: 'General_Overview', text: 'AnalyseGoals' },
 ];
 
-/** a newer load wins over a slower older one */
-let loadCount = 0;
-
 interface State {
+  /** a newer load of this page wins over a slower older one */
+  loads: number;
   /** the link just copied from the campaign's links table */
   copiedLink: number;
   results: CampaignResults | null;
@@ -634,6 +641,7 @@ export default defineComponent({
   },
   data(): State {
     return {
+      loads: 0,
       copiedLink: 0,
       results: null,
       loading: false,
@@ -830,6 +838,15 @@ export default defineComponent({
       });
       return out;
     },
+    /**
+     * The links under the graph. A single one Matomo does not count apart has the campaign's
+     * numbers, which stand above, and is on the preparation tab: it is left out, but not before
+     * the campaign has a day to show, or the tab would be empty.
+     */
+    showsLinks(): boolean {
+      return !this.results || this.results.links.length !== 1 || this.countsLinks
+        || !this.chartParams;
+    },
     /** at least one link is counted apart from the campaign (by its link ID or its keyword) */
     countsLinks(): boolean {
       return !!this.results && this.results.links.some((l) => !this.campaignOnly(l));
@@ -926,8 +943,8 @@ export default defineComponent({
       return translate(PREFIX + key, ...args);
     },
     load() {
-      loadCount += 1;
-      const current = loadCount;
+      this.loads += 1;
+      const current = this.loads;
       this.loading = true;
       this.error = '';
       const url = MatomoUrl.parsed.value;
@@ -937,16 +954,16 @@ export default defineComponent({
         return;
       }
       const request = fetchCampaignResults(this.idSite, this.campaign, segment).then((r) => {
-        if (current === loadCount) {
+        if (current === this.loads) {
           this.results = r;
         }
       });
       request.catch((e: Error) => {
-        if (current === loadCount) {
+        if (current === this.loads) {
           this.error = e && e.message ? plainText(e.message) : this.tr('LoadFailed');
         }
       }).finally(() => {
-        if (current === loadCount) {
+        if (current === this.loads) {
           this.loading = false;
         }
       });
@@ -1038,8 +1055,7 @@ export default defineComponent({
       if (item.results) {
         return item.results.basis === 'campaign';
       }
-      const { campaignId, keyword } = item.link.values;
-      return !(this.mcrActive && campaignId) && !keyword;
+      return countedWithCampaign(item.link, this.mcrActive);
     },
     /** what a number counts, and for how many saved links together, as in the saved links */
     basisText(item: CampaignResults['links'][number]): string {

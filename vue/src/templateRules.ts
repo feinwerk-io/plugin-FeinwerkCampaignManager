@@ -25,7 +25,7 @@ export function cleanValue(value: string): string {
 
 /** the suggestions field's text as a list: split at commas and line breaks, no empty or repeat */
 export function splitSources(text: string): string[] {
-  const seen: Record<string, boolean> = {};
+  const seen: Record<string, boolean> = Object.create(null);
   return `${text}`.split(/[,\r\n]+/).map(cleanValue).filter((v) => {
     const lower = v.toLowerCase();
     if (v === '' || seen[lower]) {

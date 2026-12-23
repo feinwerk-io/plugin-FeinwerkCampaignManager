@@ -632,7 +632,7 @@
           {{ saved }}
           <a href="" @click.prevent="openList">{{ tr('ToTheLinks') }}</a>
         </Alert>
-        <Alert v-if="saveError" severity="danger">{{ saveError }}</Alert>
+        <Alert v-if="saveError" severity="danger" role="alert">{{ saveError }}</Alert>
         </template>
       </section>
       <FeedbackBar

@@ -1,5 +1,23 @@
 # Changelog
 
+## 5.8.0
+
+- Overview: for users with write access the card of a campaign says how many visits Matomo counts under other spellings
+  of it, and "Count together" adds them with one click, on the card itself. "Undo" takes it back. Later "Change" behind
+  the names of the other spellings leads to the campaign's card on the data quality page, from the cards, the table and
+  the campaign's page.
+- Overview: a card that names visits under another spelling no longer warns that there was no visit since the start. In
+  the table a very long campaign name or value no longer pushes the row's actions out of the card.
+- Saved links: the list no longer shows the visits of the whole campaign as if they were the visits of one link. A link
+  Matomo counts only with its campaign has no number, the list says where the numbers are, and the campaign's name leads
+  to its page with all numbers.
+- Campaign page: a campaign with a single link no longer recommends Marketing Campaigns Reporting. Once it runs, the
+  table per link only appears when that link has numbers of its own; the campaign's numbers stand above.
+- Feedback row: a shorter thanks, in narrow dashboard widgets the short question appears earlier and the support icon is
+  easier to tap, and after a vote by keyboard the focus goes to the support link.
+- Data quality: a link can name a spelling. The page then opens at its card, for example from a finding of Feinwerk
+  Campaign Score.
+
 ## 5.7.0
 
 - Data quality: "Count together" adds up the spelling variants of a campaign, for example "newsletter-november" and

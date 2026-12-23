@@ -4,9 +4,10 @@
   @link    https://matomo.org
   @license https://www.gnu.org/licenses/gpl-3.0.html GPL v3 or later
 
-  A campaign's page where Matomo counts none of its links apart, or only some of them: says why,
-  and what gives numbers per link. Without Marketing Campaigns Reporting it is the plugin (super
-  users get its Marketplace page); with it the links lack a link ID, which only new links get.
+  Links Matomo does not count apart, all or some of those a list or a campaign's page shows: says
+  why, and what gives numbers per link. Without Marketing Campaigns Reporting it is the plugin
+  (super users get its Marketplace page); with it the links lack a link ID, which only new links
+  get.
 -->
 <template>
   <div class="fwcmp-hint">
@@ -31,11 +32,13 @@ export default defineComponent({
     /** links without numbers of their own next to links with them, of all; 0: no link has them */
     without: { type: Number, default: 0 },
     total: { type: Number, default: 0 },
+    /** the list has more pages: the two counts are those of the page shown */
+    paged: { type: Boolean, default: false },
   },
   computed: {
     reason(): string {
       const why = this.without
-        ? [this.tr('PerLinkSome', this.without, this.total),
+        ? [this.tr(this.paged ? 'PerLinkSomeHere' : 'PerLinkSome', this.without, this.total),
           this.tr(this.mcrActive ? 'PerLinkSomeNoIds' : 'PerLinkSomeNoPlugin')]
         : [this.tr(this.mcrActive ? 'PerLinkNoIds' : 'PerLinkCampaignOnly')];
       if (!this.mcrActive && !this.marketplaceUrl) {

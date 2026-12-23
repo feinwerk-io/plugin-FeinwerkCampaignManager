@@ -24,7 +24,7 @@ Feinwerk Campaign Manager builds every link in Matomo itself and checks it while
   one of them ("news-letter", "newsleter") gets a hint with the existing spelling, so Matomo counts both together.
 - **The right parameter names:** utm (read by Matomo and other tools), mtm, or the names your Matomo is configured for.
 - **One list for the whole team:** saved links are shared by everyone with access to the website, with search, notes,
-  dates of use, copy, edit and archive, and with the visits and conversions of each link.
+  dates of use, copy, edit and archive, and with visits and conversions for every link Matomo counts on its own.
 - **Draft, live, ended:** a link changes freely until it goes live; then its values stay, so its numbers stay
   comparable. The list says since when and why a link is live.
 - **A page per campaign:** preparation, progress and result of each campaign, with Matomo's own evolution graph and a
@@ -92,9 +92,11 @@ campaign appears when it has details, a saved link, or visits in the selected pe
 processes only in its archiving run, the page says that its numbers can show 0 until then. Campaign values Matomo counted without details or saved link (the 20
 with the most visits) come last in their own group **Only counted in Matomo**, closed while planned campaigns exist. Each card shows visits, conversions and revenue for the period and segment selected at the top,
 the period of the campaign, its saved links and, with a goal, the progress since the start (the overview looks back 92
-days at most). A running campaign without a visit two days after its start gets a warning. Where Matomo counts a
-campaign under several spellings, users with write access see a line above the campaigns that says how many and leads to
-*Data quality*; a campaign whose spellings you count together names them ("also counts newsletter_november").
+days at most). A running campaign without a visit two days after its start gets a warning, but not on a card that
+names visits under another spelling. Where Matomo counts visits of a campaign under other spellings, users with write access see a line above the campaigns that says how many and leads to
+*Data quality*. In the view **Cards** they also see on the campaign's own card the visits under the other spellings;
+**Count together** adds them there with one click, **Undo** takes it back. A campaign whose spellings you count together names them ("also counts
+newsletter_november"); for users with write access **Change** behind the names leads to its card on *Data quality*.
 
 **New campaign** and **Edit details** open a panel for the campaign value, a display name, start and end, a goal and
 notes. **New link** opens the link builder with the campaign filled in, **Analyse in Matomo** opens Matomo's visitor
@@ -121,7 +123,8 @@ its first visit, to its end or today, at most 92 days), whatever period is selec
   since the start, a live link with a link ID of its own quiet for 5 days), Matomo's own evolution graph of the campaign (of Marketing Campaigns Reporting's campaign report while that plugin is active) and
   the campaign's links, with numbers per link where Matomo counts them apart (by a link ID with Marketing Campaigns
   Reporting, or by their own keyword). Where it counts only the whole campaign for all or some of the links, the page
-  says why instead of repeating the campaign's total for each link.
+  says why instead of repeating the campaign's total for each link; once a campaign with a single such link runs,
+  there is no table: the campaign's numbers stand above, they count everything that carries the campaign value.
 - **Result:** reached, exceeded or missed (or an interim result while it runs), the best and the weakest link where
   links are counted by a link ID of their own, notes and learnings, and links into Matomo's visitor log with the campaign as
   segment (and into devices, pages and goals where Matomo archives segments on request).
@@ -152,11 +155,11 @@ needed to save, change and archive; admin access to change the website's channel
 
 Every saved link of the website, newest change first. Search by campaign, source, target address or note, show active
 or archived links, copy a link again, open it in the builder to change it, or archive it. Links are never deleted;
-archived links can be restored. **Results** shows the visits and conversions of each link for the period selected
-at the top. With Marketing Campaigns Reporting and a link ID no other saved link carries they are exactly the link's;
-otherwise Matomo counts by campaign (and keyword) or by the shared link ID, so links with the same values share their
-numbers, and the list says how many links that are.
-The overview and Matomo's campaign report show the numbers per campaign; the list links both.
+archived links can be restored. **Visits** and **Conversions** are those of the link in the period selected at the top,
+for every link Matomo counts apart: by its link ID with Marketing Campaigns Reporting, or by campaign and keyword. Where
+several saved links share these values, the list says for how many links a number stands. A link Matomo counts only with
+its whole campaign has no number of its own; the list says why, and the campaign's name leads to its page with all
+numbers. The overview and Matomo's campaign report show the numbers per campaign; the list links both.
 
 **Draft, live, ended.** A new link is a draft: everything can change. It is live once you mark it live (in the link
 builder), once its first day of use is reached, or at the latest when Matomo counts its first visit (with a link ID the
@@ -174,7 +177,7 @@ from case and separators, or one typing error apart), with the recommended spell
 details or of the connected workspace, then the one others already count with, then the one most saved links use, then the
 most visits) and **New link** with it. **Count together** adds the variants up: from then on the overview,
 the campaign's page and its goal count them as one campaign, for past days too. Matomo's own reports still count them
-apart, and the list of saved links keeps showing each link's visits under its own spelling. The group **Counted together**
+apart, and the saved links keep their own spelling. The group **Counted together**
 lists these campaigns; there each spelling can count separately again. A value that has campaign details of its own stays a
 campaign of its own. **Without a saved link** lists the campaign values Matomo counted in the period that no saved link and no campaign details explain, most visits first, with **New link** and
 **Analyse in Matomo**.

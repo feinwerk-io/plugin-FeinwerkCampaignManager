@@ -10,10 +10,12 @@
 namespace Piwik\Plugins\FeinwerkCampaignManager\Widgets;
 
 use Piwik\Common;
+use Piwik\Container\StaticContainer;
 use Piwik\Plugins\FeinwerkCampaignManager\Feedback\FeedbackSettings;
 use Piwik\Piwik;
 use Piwik\Plugins\FeinwerkCampaignManager\Categories\CampaignsCategory;
 use Piwik\Plugins\FeinwerkCampaignManager\Categories\LinksSubcategory;
+use Piwik\Plugins\FeinwerkCampaignManager\Model\InstanceContext;
 use Piwik\Widget\Widget;
 use Piwik\Widget\WidgetConfig;
 
@@ -39,11 +41,15 @@ class GetLinkList extends Widget
     {
         $idSite = Common::getRequestVar('idSite', 0, 'int');
         Piwik::checkUserHasViewAccess($idSite);
+        $context = StaticContainer::get(InstanceContext::class);
         return $this->renderTemplate('linkList', [
             'idSite' => $idSite,
             'canWrite' => Piwik::isUserHasWriteAccess($idSite),
             // where Matomo archives no segment on request, a segment's numbers wait for the archiving run
-            'segmentReports' => \Piwik\Container\StaticContainer::get(\Piwik\Plugins\FeinwerkCampaignManager\Model\InstanceContext::class)->segmentReportsOnRequest(),
+            'segmentReports' => $context->segmentReportsOnRequest(),
+            // with Marketing Campaigns Reporting a link with a link ID of its own has numbers of its own
+            'mcrActive' => $context->isMcrActive(),
+            'marketplaceUrl' => WidgetProps::marketplaceUrl(),
             'feedback' => FeedbackSettings::forPage(),
             // the kit's tip line after the feedback row (admins and super users, never in embeds)
             'promo' => WidgetProps::promo($idSite),

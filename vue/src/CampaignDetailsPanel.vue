@@ -164,7 +164,7 @@
           {{ existingDetails.archived ? tr('RestoreAndEdit') : tr('EditExistingDetails') }}
         </button>
       </Alert>
-      <Alert v-if="panelError" severity="danger">{{ panelError }}</Alert>
+      <Alert v-if="panelError" severity="danger" role="alert">{{ panelError }}</Alert>
     </form>
     <template #footer>
       <button type="button" class="btn btn-outline" @click="$emit('update:open', false)">

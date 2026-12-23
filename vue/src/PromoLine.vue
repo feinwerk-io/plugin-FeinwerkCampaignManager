@@ -14,7 +14,8 @@
   A link with a short form holds
   .fwpromo-line__link-full and .fwpromo-line__link-short, its title is the full text (plus the
   note). A tip on a paid plugin starts with its free trial where this Matomo can start one; with
-  a link to the store (administrators of a website) it says that the super user can. The kit's
+  a link to the store (administrators of a website) it says after the sentence that the super user
+  can, so the line never starts with an "it" about nothing. The kit's
   campaigns funnel is left out here: inside Campaign Manager the campaigns tip stays the
   platform line.
 -->
@@ -30,10 +31,14 @@
     <FeinwerkLogo />
     <span
       class="fwpromo-line__text"
-      :title="trial ? `${trial}${trialPrice}. ${promo.text}` : promo.text"
-    ><template v-if="trial"><b>{{ trial }}</b><small
+      :title="title"
+    ><template v-if="trial && forAdmin">{{ `${promo.text} ` }}</template><template
+      v-if="trial"
+    ><b>{{ trial }}</b><small
       class="fwpromo-line__trial-price"
-    >{{ trialPrice }}</small>{{ '. ' }}</template>{{ promo.text }}</span>
+    >{{ trialPrice }}</small>{{ forAdmin ? '.' : '. ' }}</template><template
+      v-if="!(trial && forAdmin)"
+    >{{ promo.text }}</template></span>
     <a
       class="fwpromo-line__link"
       :href="promo.url"
@@ -91,12 +96,25 @@ export default defineComponent({
     dismissLabel: { type: String, required: true },
   },
   computed: {
+    /** a link to the store: this reader cannot start the trial */
+    forAdmin(): boolean {
+      return !!this.promo && this.promo.external !== false;
+    },
+    /** the whole line, in the same order */
+    title(): string {
+      const text = this.promo ? this.promo.text : '';
+      if (!this.trial) {
+        return text;
+      }
+      const trial = `${this.trial}${this.trialPrice}.`;
+      return this.forAdmin ? `${text} ${trial}` : `${trial} ${text}`;
+    },
     /** the free trial without its full stop: the price follows, then the tip's own sentence */
     trial(): string {
       if (!this.promo || !this.promo.trialDays) {
         return '';
       }
-      const key = this.promo.external === false ? 'PremiumTrial' : 'PremiumTrialAdmin';
+      const key = this.forAdmin ? 'PremiumTrialAdmin' : 'PremiumTrial';
       return translate(`FeinwerkCampaignManager_${key}`, this.promo.trialDays).replace(/\.+$/, '');
     },
     trialPrice(): string {

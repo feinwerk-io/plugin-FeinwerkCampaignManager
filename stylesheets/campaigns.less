@@ -324,6 +324,11 @@ select.fwcmp-input option {
   margin: 0 0 12px;
 }
 
+// Matomo gives text fields a margin below, selects none: side by side their labels would not stand on one line
+.fwcmp-toolbar input.fwcmp-input[type="search"] {
+  margin-bottom: 0;
+}
+
 .fwcmp-toolbar__new {
   margin: 8px 0 4px auto;
 }
@@ -369,6 +374,12 @@ select.fwcmp-input option {
   overflow-wrap: anywhere;
 }
 
+// beside a badge in the same colour the name has to show that it leads somewhere
+a.fwcmp-table__campaign:hover,
+a.fwcmp-table__campaign:focus {
+  text-decoration: underline;
+}
+
 .fwcmp-table__note,
 .fwcmp-table__by {
   display: block;
@@ -389,7 +400,9 @@ select.fwcmp-input option {
   vertical-align: top;
 }
 
-.fwcmp-list__scope {
+.fwcmp-list__scope,
+.fwcmp-list__perlink,
+.fwcmp-msg.fwcmp-list__failed {
   margin: 0 0 8px;
 }
 
@@ -946,6 +959,7 @@ table.fwcmp-table th.fwcmp-table__actions {
 
 @media (max-width: 600px) {
   .fwcmp-card__actions .fwcmp-action,
+  .fwcmp-offer .fwcmp-action,
   .fwcmp-table .fwcmp-action {
     min-height: 30px;
     padding: 4px 10px;
@@ -1017,6 +1031,11 @@ table.fwcmp-table th.fwcmp-table__actions {
     text-align: left;
   }
 
+  // no number of its own: the line above the list says why, in a stacked row the dash says nothing
+  .fwcmp-list table.fwcmp-table.entityTable tbody tr td.fwcmp-table__num.is-none {
+    display: none;
+  }
+
   .fwcmp-list .fwcmp-table__numlabel {
     display: inline;
     margin-right: 6px;
@@ -1074,6 +1093,48 @@ table.fwcmp-table th.fwcmp-table__actions {
 }
 
 // Campaigns > Data quality
+// the card the address names: tinted for a moment, its border stays
+.fwcmp-quality .fwcmp-card.is-named {
+  position: relative;
+  border-color: var(--fwcmp-accent);
+
+  // seen only in high contrast mode, which replaces the border colour and the tint
+  &:focus {
+    outline: 1px solid transparent;
+  }
+
+  &::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    border-radius: 5px;
+    background: var(--fwcmp-accent);
+    opacity: 0;
+    pointer-events: none;
+    animation: fwcmp-named 3s ease-out;
+  }
+}
+
+@keyframes fwcmp-named {
+  0%,
+  35% {
+    opacity: .16;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fwcmp-quality .fwcmp-card.is-named::before {
+    animation: none;
+  }
+}
+
 .fwcmp-quality__scope {
   margin: 0 0 16px;
 }
@@ -1158,6 +1219,10 @@ table.fwcmp-table th.fwcmp-table__actions {
   display: block;
   max-width: none;
   white-space: normal;
+
+  a {
+    text-decoration: underline;
+  }
 }
 
 .fwcmp-campaign__spellings {
@@ -1166,6 +1231,31 @@ table.fwcmp-table th.fwcmp-table__actions {
 
 .fwcmp-overview__spellings {
   margin: 0 0 12px;
+}
+
+// on a campaign's card: the visits under its other spellings, and the button that adds them
+.fwcmp-offer {
+  font-size: 13px;
+  color: var(--fwcmp-text-light);
+  overflow-wrap: anywhere;
+
+  // the gap belongs to the text: a button on the next line starts at the edge
+  > span:first-child {
+    margin-right: 8px;
+  }
+
+  .fwcmp-linkbutton,
+  .fwcmp-action {
+    margin: 0;
+  }
+
+  .fwcmp-action {
+    margin-top: 4px;
+  }
+}
+
+.fwcmp-offer__saving {
+  margin-left: 6px;
 }
 
 // the scope and the segment note above the tiles keep their distance
@@ -1467,6 +1557,25 @@ table.fwcmp-table th.fwcmp-table__actions {
 
     .fwcmp-table__mainvalue {
       text-align: left;
+    }
+  }
+}
+
+@media (min-width: 1241px) {
+  // a very long name wraps instead of pushing the row's actions out of the card
+  .fwcmp-pages__table .fwcmp-table__main > .fwcmp-table__mainvalue {
+    display: block;
+    max-width: 380px;
+  }
+}
+
+// up to 1600 px a name and a value of 380 px would still push the actions out
+@media (min-width: 1241px) and (max-width: 1600px) {
+  .fwcmp-pages__table .fwcmp-table__main > .fwcmp-table__mainvalue {
+    > .fwcmp-table__campaign,
+    > .fwcmp-card__value {
+      display: inline-block;
+      max-width: 220px;
     }
   }
 }
@@ -2013,6 +2122,12 @@ table.fwcmp-table th.fwcmp-table__actions {
   // the distance to the workspace link: Matomo's table rules take the link's own margin away
   margin-right: 6px;
   white-space: nowrap;
+  // a very long one is cut at the column's end; the campaign's page shows it whole
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
 }
 
 // the gap belongs to the name, so a value on its own line starts where the name does

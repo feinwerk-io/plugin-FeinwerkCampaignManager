@@ -16,11 +16,11 @@ All visits, conversions and revenue come from Matomo's own campaign report and, 
 
 __Can I add up a campaign that Matomo counts under several spellings?__
 
-Yes. On the data quality page, Count together adds up the variants, for example newsletter-november and newsletter_november. The overview, the campaign's page and its goal then count them as one campaign, for past days too. One click takes it back. Matomo's own reports stay as they are and still show each spelling in its own row.
+Yes. Count together adds up the variants, for example newsletter-november and newsletter_november: on the campaign's card in the overview or on the data quality page. The overview, the campaign's page and its goal then count them as one campaign, for past days too. One click takes it back. Matomo's own reports stay as they are and still show each spelling in its own row.
 
 __Do I need the Marketing Campaigns Reporting plugin?__
 
-No, Campaign Manager works without it. With that free plugin, Matomo also stores source, medium, content, group, placement and a link ID, so each saved link is counted on its own. Without it the links of a campaign share their numbers, which is why the overview recommends the plugin. Links get their link ID when you save them while the plugin is active; to count an older link on its own, enter a link ID in the link builder and save it as a new link.
+No, Campaign Manager works without it. With that free plugin, Matomo also stores source, medium, content, group, placement and a link ID, so each saved link is counted on its own. Without it Matomo counts a link on its own only by a keyword of its own, and otherwise only the whole campaign, which is why the overview recommends the plugin. Links get their link ID when you save them while the plugin is active; to count an older link on its own, enter a link ID in the link builder and save it as a new link.
 
 __Can I adapt the channels in the link builder?__
 
